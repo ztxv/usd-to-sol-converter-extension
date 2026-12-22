@@ -6,7 +6,7 @@
 
 **Same internet. Different denomination.**
 
-A Chrome extension that shows every dollar price on the web in SOL. `$100 million` becomes `1.002 SOL million`, and the rest of the sentence stays exactly as it was.
+A Chrome extension that shows every dollar price on the web in SOL. At $99.82 per SOL, `$100 million` becomes `1.00M SOL`, and the rest of the sentence stays exactly as it was.
 
 [![Check extension](https://github.com/ztxv/usd-to-sol-converter-extension/actions/workflows/check.yml/badge.svg)](https://github.com/ztxv/usd-to-sol-converter-extension/actions/workflows/check.yml)
 ![Manifest V3](https://img.shields.io/badge/manifest-v3-4285F4?logo=googlechrome&logoColor=white)
@@ -43,7 +43,7 @@ It's for fun and display only. There's no wallet, no account and no trading. You
 - **Reads real-world prices.** `$5`, `$1,299.99`, `US$49`, `49 USD`, `$10–$20`, `$2.5M`, `$19.99/mo` and more. See [what gets converted](#what-gets-converted).
 - **Reads prices built from pieces.** Stores often draw `$19⁹⁹` as three or four elements. SOLify reads them as one price when they sit together on screen.
 - **Three display styles.** **Logo** (inline Solana mark, the default), **Clean** (`1.002 SOL`) and **Ticker** (`1.002 $SOL`).
-- **Three precision modes.** **Meme** (2 decimals), **Normal** (adapts to the size of the amount) and **Autistic** (every digit JavaScript gives you). Tiny amounts show as `<0.000001 SOL` instead of a misleading zero.
+- **Three precision modes.** **Meme** (2 decimals), **Normal** (adapts to the size of the amount) and **Autistic** (every digit JavaScript gives you). From a million SOL up, Meme and Normal shorten the number (`34.45M SOL`). Tiny amounts show as `<0.000001 SOL` instead of a misleading zero, and `$0` shows as `0 SOL`.
 - **Hover for the original.** Every converted amount keeps its original USD text in a tooltip.
 - **Restores exactly.** *Restore USD on this page* puts back the original text, character for character. The page's own text nodes are never replaced, so frameworks keep working with them.
 - **Keeps up with live pages.** Prices a site adds, changes or re-renders later are picked up in small batches, without polling.
@@ -58,7 +58,8 @@ It's for fun and display only. There's no wallet, no account and no trading. You
 | `US$49.99` `US $49.99` `USD 49.99` `USD $49.99` `49.99 USD` `$49.99 USD` | Converted |
 | `$10–$20` `$10 - $20` `$10-20` `$1-2M` | Both ends converted |
 | `$150K` `$2.5M` `$1.2B` `$3bn` `$1T` | The suffix is part of the amount |
-| `$100 million`, `$1.2 billion` | The number is converted, the word stays |
+| `$100 million`, `$1.2 billion`, `$5 thousand`, `$2 bn` | The word is part of the amount: `$2 billion` is converted as 2,000,000,000 |
+| `$10-$20 million`, `$5 to $10M` | Both ends are millions |
 | `$19.99/month` `$49.99+` `From $9.99` | The amount is converted, the rest stays |
 | Split across elements: `$` + `19` + superscript `99` | Read as `$19.99` |
 | `CA$5` `A$5` `HK$5` `CAD 5` `$49 CAD` `$100 pesos` `$100 million CAD` `CA$10-$20` | Left alone (not US dollars) |

@@ -4,6 +4,9 @@
   const amount = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`;
   // Attached abbreviations only. Lowercase "m" and "b" are left out: they also mean minutes, meters and bytes.
   const scale = String.raw`(?:bn|[KkMBT])(?![A-Za-z0-9_])`;
+  // Written-out units, part of the amount: "$2 billion" is two billion dollars.
+  const word = String.raw`(?:\s*|-)(?:[Tt]housand|[Mm]illion|[Bb]illion|[Tt]rillion|THOUSAND|MILLION|BILLION|TRILLION|bn|tn|mn)(?![A-Za-z0-9_])`;
+  const unit = `(?:${scale}|${word})`;
   const usd = '[Uu][Ss][Dd]';
   // "US$" stays uppercase so that "give us $5" keeps the word "us".
   const prefix = String.raw`(?:${usd}\s*\$\s*|${usd}\s+|US\s*\$\s*|\$\s*)`;
@@ -11,10 +14,19 @@
   const number = String.raw`(?:${amount}|(?<=\$)\.\d{2}(?!\d))`;
   const code = String.raw`${usd}(?![A-Za-z0-9_])`;
   const pattern = new RegExp(
-    String.raw`${prefix}(?<low>${number})(?<lowScale>${scale})?(?:[-–—](?<high>${amount})(?<highScale>${scale})?)?(?:\s+${code})?` +
-    String.raw`|(?<plain>${amount})(?<plainScale>${scale})?\s+${code}`, 'g');
+    String.raw`${prefix}(?<low>${number})(?<lowScale>${unit})?(?:[-–—](?<high>${amount})(?<highScale>${unit})?)?(?:\s+${code})?` +
+    String.raw`|(?<plain>${amount})(?<plainScale>${unit})?\s+${code}`, 'g');
   const marker = /\$|usd/i;
-  const scales = {k: 1e3, K: 1e3, M: 1e6, B: 1e9, bn: 1e9, T: 1e12};
+  const scales = {k: 1e3, K: 1e3, M: 1e6, B: 1e9, T: 1e12, bn: 1e9, tn: 1e12, mn: 1e6,
+    thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12};
+  const scaleOf = suffix => {
+    const name = suffix?.replace(/^[\s-]+/, '');
+    return scales[name] || scales[name?.toLowerCase()] || 1;
+  };
+  // A unit in the text that follows an amount, for prices split between elements. Lowercase only:
+  // a capitalised "Million" next to a price is more likely the start of a title.
+  const unitAfter = /^\s*-?(?:thousand|million|billion|trillion|bn|tn)(?![A-Za-z0-9_])/;
+  const endsInUnit = /(?:\d[KkMBT]|thousand|million|billion|trillion|bn|tn|mn)(?:\s+usd)?$/i;
 
   const otherCodes = 'CAD|AUD|NZD|HKD|SGD|MXN|ARS|CLP|COP|TWD|BRL|UYU|DOP|JMD|BSD|BBD|TTD|FJD|BMD|BND|NAD|XCD|KYD|BZD';
   const codeBefore = /(?:^|[^A-Za-z])(?:CAD|AUD|NZD|HKD|SGD|MXN)\s*:?\s*$/;
@@ -24,21 +36,20 @@
   const codeAfter = new RegExp(String.raw`^\+?\s*\(?(?:${otherCodes})(?![A-Za-z])(?!\s*\$?\s*\d)`);
   const wordsAfter = /^\+?\s*(?:(?:Canadian|Australian|New Zealand|Hong Kong|Singapore)\s+dollars?|(?:(?:Mexican|Argentine|Chilean|Colombian)\s+)?pesos?)\b/i;
   const tickerAfter = /^\s*\$?(?:SOL|BTC|ETH|USDC|USDT)(?![A-Za-z])/;
-  // "million" stays in the page as written, but a currency named after it still counts.
-  const scaleWord = /^\s*(?:thousand|million|billion|trillion)(?![A-Za-z])/i;
-
   // "$10-$20", "$5 to $10": the far end must be readable too, or "CAD" or "m" after it is being ignored.
-  const toFarEnd = /^(?:\s*(?:thousand|million|billion|trillion))?\s*(?:[-–—]|to(?=\s))\s*(?=\$\.?\d)/i;
+  const toFarEnd = /^\s*(?:[-–—]|to(?=\s))\s*(?=\$\.?\d)/i;
   // "CA$10-$20": a dash straight after an amount that wasn't accepted.
-  const fromNearEnd = /\$\s?[\d.,]*\d(?:bn|[KkMBTmb])?\s*[-–—]\s*$/;
+  const fromNearEnd = /\$\s?[\d.,]*\d(?:(?:bn|[KkMBTmb])|\s*(?:thousand|million|billion|trillion))?\s*[-–—]\s*$/;
 
-  const toNumber = (text, suffix) => Number(text.replaceAll(',', '')) * (scales[suffix] || 1);
+  const toNumber = (text, suffix) => Number(text.replaceAll(',', '')) * scaleOf(suffix);
   const valid = value => Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER;
 
   // bareDollar: false skips a plain "$", for pages that price in another dollar currency.
   function detect(text, {bareDollar = true} = {}) {
     if (!marker.test(text)) return [];
     const matches = [];
+    // The unit written on each match, 1 when there is none.
+    const units = new Map();
     for (const match of text.matchAll(pattern)) {
       const raw = match[0];
       const {low, lowScale, high, highScale, plain, plainScale} = match.groups;
@@ -66,8 +77,7 @@
 
       const bare = raw.startsWith('$') && !/usd$/i.test(raw);
       if (codeBefore.test(head)) continue;
-      const named = rest.replace(scaleWord, '');
-      if (bare && (!bareDollar || countryBefore.test(head) || codeAfter.test(named) || wordsAfter.test(named) || tickerAfter.test(rest))) continue;
+      if (bare && (!bareDollar || countryBefore.test(head) || codeAfter.test(rest) || wordsAfter.test(rest) || tickerAfter.test(rest))) continue;
 
       let value;
       let top;
@@ -80,9 +90,11 @@
         if (!valid(top) || top <= value || /^(?:%|[-–—/]\d)/.test(rest)) continue;
       }
       if (!valid(value)) continue;
-      matches.push(top === undefined ? {start, end, usd: value, original: raw} : {start, end, usd: value, high: top, original: raw});
+      const found = top === undefined ? {start, end, usd: value, original: raw} : {start, end, usd: value, high: top, original: raw};
+      units.set(found, scaleOf(top === undefined ? plainScale || lowScale : highScale));
+      matches.push(found);
     }
-    return matches.filter((match, i) => {
+    const complete = matches.filter((match, i) => {
       const far = toFarEnd.exec(text.slice(match.end, match.end + 32));
       if (far && matches[i + 1]?.start !== match.end + far[0].length) return false;
       const near = fromNearEnd.exec(text.slice(Math.max(0, match.start - 32), match.start));
@@ -90,6 +102,18 @@
       const previous = matches[i - 1];
       return Boolean(previous) && /^\s*[-–—]\s*$/.test(text.slice(previous.end, match.start));
     });
+    // "$10-$20 million", "$5 to $10M": the unit after the far end covers the near end too.
+    // Not "$100 to $1 million", where the near figure is the larger one and means what it says.
+    for (let i = 0; i + 1 < complete.length; i++) {
+      const near = complete[i], far = complete[i + 1];
+      const scale = units.get(far);
+      if (scale === 1 || units.get(near) !== 1 || near.high !== undefined || far.high !== undefined) continue;
+      const gap = text.slice(near.end, far.start);
+      const linked = /^\s*(?:[-–—]|to(?=\s))\s*$/i.test(gap) ||
+        (/^\s*and\s+$/i.test(gap) && /between\s*$/i.test(text.slice(Math.max(0, near.start - 10), near.start)));
+      if (linked && near.usd * scale < far.usd) near.usd *= scale;
+    }
+    return complete;
   }
-  globalThis.SolifyDetector = {detect, marker};
+  globalThis.SolifyDetector = {detect, marker, unitAfter, endsInUnit};
 })();

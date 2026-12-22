@@ -1,6 +1,6 @@
 // Decides what on the page is a price. This file reads the DOM and never writes it.
 (() => {
-  const {detect, marker} = globalThis.SolifyDetector;
+  const {detect, marker, unitAfter, endsInUnit} = globalThis.SolifyDetector;
   const MARKER = '[data-solified="true"]';
   const XHTML = 'http://www.w3.org/1999/xhtml';
   // Never converted: form controls, anything editable, code, math, and hidden content.
@@ -177,6 +177,8 @@
       return Boolean(after) && !after.spaced && group.test(after.node.data) &&
         placement(node, next.node) === 'touching' && placement(next.node, after.node) === 'touching';
     }
+    // "$2" followed by " billion" from another element or text node.
+    if (unitAfter.test(text) && !endsInUnit.test(match.original)) return placement(node, next.node) !== 'apart';
     const twoDigits = /^\s*\d{2}\s*$/.test(text);
     if (twoDigits && raised(next.node, node)) return placement(node, next.node) !== 'apart';
     if (next.spaced || !/^(?:[.,]?\d|[-–]\d|(?:bn|[KkMBT])(?![A-Za-z]))/.test(text)) return false;

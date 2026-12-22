@@ -12,6 +12,7 @@
   const DANGLING = /(?:\$|usd)\s*$/i;
   const JOINT = /^\s*[.,]\s*$/; // a decimal point or thousands comma in a node of its own
   const LATE_AMOUNT = /^(?:[.,]?\d|(?:bn|[KkMBT])(?![A-Za-z]))/;
+  const {unitAfter, endsInUnit} = globalThis.SolifyDetector;
   const LATE_CODE = /^\s*\(?(?:CAD|AUD|NZD|HKD|SGD|MXN)(?![A-Za-z])/;
   const LATE_CURRENCY = /(?:(?:^|[^A-Za-z])(?:USD|US|CAD|AUD|NZD|HKD|SGD|CA|AU|NZ|HK|MX|C|A|R|NT)|\$)\s*$/;
 
@@ -76,6 +77,7 @@
       const where = () => scanner.placement(theirs, ours);
       const twoDigits = /^\s*\d{2}\s*$/.test(text);
       if (LATE_CODE.test(text) || (twoDigits && scanner.raised(ours, theirs))) return where() !== 'apart';
+      if (unitAfter.test(text) && !endsInUnit.test(price.dataset.originalUsd)) return where() !== 'apart';
       // A one- or three-digit superscript is a footnote marker, not more of the number.
       const footnote = !twoDigits && /^\d/.test(text) && ours.parentElement.closest('sup');
       return LATE_AMOUNT.test(text) && !footnote && where() === 'touching';

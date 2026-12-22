@@ -16,7 +16,7 @@ test('common notations and grouping', () => {
 test('surrounding prose and multiple matches remain exact', () => {
   const text = 'The company raised $100 million. Was $199.99, now $149.99.';
   const matches = detect(text);
-  assert.deepEqual(matches.map(x => x.usd), [100, 199.99, 149.99]);
+  assert.deepEqual(matches.map(x => x.usd), [100e6, 199.99, 149.99]);
   for (const m of matches) assert.equal(text.slice(m.start, m.end), m.original);
 });
 test('reject partial and unrelated currency matches', () => {
@@ -32,7 +32,7 @@ test('precision, invalid rates, tiny positive values', () => {
   assert.equal(convert(.000001,100,'normal'), '<0.000001');
   assert.equal(convert(.5,100,'meme'), '0.01');
   for (const rate of [0, -1, NaN, Infinity]) assert.equal(convert(100,rate), null);
-  assert.equal(format(0), '0.000000');
+  for (const mode of ['normal', 'meme', 'autistic']) assert.equal(format(0, mode), '0');
 });
 test('protected subdomains and validated preferences', () => {
   assert.equal(SolifySites.isProtected('secure.chase.com'), true);
@@ -53,7 +53,7 @@ test('price formats found across stores, articles and pricing pages', () => {
     ['From $9.99', [9.99]], ['$49.99+', [49.99]], ['$0.000001', [0.000001]], ['(only $5)', [5]],
     ['“$5”, ‘$6’; $7! $8?', [5, 6, 7, 8]], ['Price:$5', [5]], ['[$5]', [5]], ['$5.', [5]], ['$5, then', [5]],
     ['+$10.00 shipping', [10]], ['(+$4)', [4]], ['$5/$10', [5, 10]], ['$3.459/gal', [3.459]], ['$1.50/oz', [1.5]],
-    ['$100-million deal', [100]], ['A 49.99 USD-denominated fee', [49.99]]
+    ['$100-million deal', [100e6]], ['A 49.99 USD-denominated fee', [49.99]]
   ]);
 });
 test('unicode spaces and punctuation', () => {
@@ -62,10 +62,10 @@ test('unicode spaces and punctuation', () => {
     ['49.99\u00a0USD', [49.99]], ['USD\u202f12', [12]], ['$5…', [5]], ['$5—now', [5]]
   ]);
 });
-test('abbreviations are part of the amount; spelled-out words stay in the sentence', () => {
+test('abbreviations and written-out units are part of the amount', () => {
   expect([
     ['$150K', [150000]], ['$150k', [150000]], ['$2.5M', [2.5e6]], ['$1.2B', [1.2e9]], ['$3bn', [3e9]], ['$1T', [1e12]],
-    ['2.5M USD', [2.5e6]], ['$100 million', [100]], ['$1.2 billion', [1.2]]
+    ['2.5M USD', [2.5e6]], ['$100 million', [100e6]], ['$1.2 billion', [1.2e9]]
   ]);
   assert.equal(detect('$2.5M raised')[0].original, '$2.5M');
   // Ambiguous or unrelated letters: deliberately left alone.
@@ -100,7 +100,24 @@ test('both ends of a range are read the same way', () => {
   ]);
   // An exchange rate is not a range.
   expect([['$74 to CA$100', [74]], ['$100 to CAD 135', [100]], ['CA$100 to $74', [74]], ['CA$5 and $7', [7]],
-    ['$10-$20 million', [10, 20]], ['$5 to $10', [5, 10]]]);
+    ['$10-$20 million', [10e6, 20e6]], ['$5 to $10', [5, 10]]]);
+});
+test('a unit after a range covers both ends, unless the near figure is the larger one', () => {
+  expect([
+    ['$2 billion', [2e9]], ['$2 bn', [2e9]], ['$5 thousand', [5000]], ['$36 Trillion', [36e12]], ['$2 million USD', [2e6]],
+    ['2 million USD', [2e6]], ['$10-20 million', [[10e6, 20e6]]], ['$10-$20M', [10e6, 20e6]], ['$5 to $10 million', [5e6, 10e6]],
+    ['between $5 and $10 million', [5e6, 10e6]], ['$100 to $1 million', [100, 1e6]], ['$2 and $1 million', [2, 1e6]],
+    ['$5 and $10 million', [5, 10e6]], ['$5 millionaire', [5]], ['$5 thousands', [5]], ['$5 m', [5]]
+  ]);
+});
+test('large amounts are scaled', () => {
+  const usd = text => label(detect(text)[0], 58.06, {precisionMode: 'normal', displayStyle: 'clean'});
+  assert.equal(usd('$2 billion'), '34.45M SOL');
+  assert.equal(format(999994), '999,994.00');
+  assert.equal(format(999999.999), '1.00M');
+  assert.equal(format(999999999), '1.00B');
+  assert.equal(format(2.5e12, 'meme'), '2.50T');
+  assert.equal(format(34446000, 'autistic'), '34446000', 'the full-precision mode keeps every digit');
 });
 test('tickers, code, math and malformed numbers', () => {
   expect([
@@ -129,7 +146,8 @@ test('labels: ranges, ticker, zero, huge and tiny amounts', () => {
   assert.equal(label({usd: 10, high: 20}, 100, settings), '0.1000–0.2000 SOL');
   assert.equal(label({usd: 10}, 100, {...settings, displayStyle: 'ticker'}), '0.1000 $SOL');
   assert.equal(label({usd: 2.5e6}, 100, settings), '25,000.00 SOL');
-  assert.equal(label({usd: 0}, 100, settings), '0.000000 SOL');
+  assert.equal(label({usd: 0}, 100, settings), '0 SOL');
+  assert.equal(label({usd: 0, high: 20}, 100, {...settings, displayStyle: 'ticker'}), '0–0.2000 $SOL');
   assert.equal(label({usd: 10}, 0, settings), null);
   assert.equal(label({usd: 10, high: Infinity}, 100, settings), null);
   // Autistic mode keeps every digit but never switches to exponent notation.
@@ -137,7 +155,7 @@ test('labels: ranges, ticker, zero, huge and tiny amounts', () => {
   assert.equal(format(1.5e-7, 'autistic'), '0.00000015');
   assert.match(format(0.000001 / 99.82, 'autistic'), /^0\.00000001\d+$/);
   assert.equal(format(0, 'autistic'), '0');
-  assert.equal(convert(1e12, 100, 'normal'), '10,000,000,000.00');
+  assert.equal(convert(1e12, 100, 'normal'), '10.00B');
 });
 test('protected hosts, including lookalikes and trailing dots', () => {
   for (const host of ['chase.com', 'chase.com.', 'SECURE.Chase.com', 'www.americanexpress.com', 'client.schwab.com',

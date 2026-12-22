@@ -83,7 +83,7 @@ const splits = {
   'superscript symbol and cents': ['<sup>$</sup><span style="font-size:32px">19</span><sup>95</sup>', '0.1995 SOL'],
   'cents marked only by class': ['<span>$</span><span style="font-size:28px">24</span><span class="price-cents">98</span>', '0.2498 SOL'],
   'cents raised with flexbox': ['<div style="display:inline-flex;align-items:flex-start"><span>$</span><span style="font-size:32px">24</span><span style="font-size:13px">98</span></div>', '0.2498 SOL'],
-  'bold symbol before a sentence': ['<p>The round was <b>$</b>100 million in total.</p>', 'The round was 1.000 SOL million in total.'],
+  'bold symbol before a sentence': ['<p>The round was <b>$</b>100 million in total.</p>', 'The round was 1.00M SOL in total.'],
   'abbreviation in its own element': ['<span>$2.5</span><span>M</span>', '25,000.00 SOL'],
   'split price inside a label and a unit': ['<p>Plan: <span><span>$</span><span>10</span></span><span>/mo</span></p>', 'Plan: 0.1000 SOL/mo'],
   'two split prices, original struck through': ['<s><span>$</span><span>149</span><sup>99</sup></s> <b><span>$</span><span>99</span><sup>99</sup></b>', '1.500 SOL 0.9999 SOL'],
@@ -569,6 +569,28 @@ test('text written into the "$" element in front of the "$" is read with it', as
   await until(() => text('#x'), '0.4900 SOL');
   await page.evaluate(() => dollar.prepend('1'));
   await until(() => text('#x'), '1$49');
+});
+test('a unit in another element or text node is part of the amount', async () => {
+  const html = '<p id="a"><span>$2</span> billion</p><p id="b"></p><p id="c"><b>$</b>3 <i>million</i> raised</p>' +
+    '<p id="d"><span>$4</span> <span>Million Dollar Baby</span></p><p id="e">$0 today</p><div id="ready">$1</div>';
+  await load(html);
+  await until(() => text('#ready'), '0.01000 SOL');
+  await page.evaluate(() => b.append('$', '2', ' billion'));
+  await until(() => text('#b'), '20.00M SOL');
+  assert.equal(await text('#a'), '20.00M SOL');
+  assert.equal(await text('#c'), '30,000.00 SOL raised');
+  assert.equal(await text('#d'), '0.04000 SOL Million Dollar Baby');
+  assert.equal(await text('#e'), '0 SOL today');
+  await off();
+  await until(() => text('#a'), '$2 billion');
+  assert.equal(await text('#b'), '$2 billion');
+  assert.equal(await text('#c'), '$3 million raised');
+});
+test('a unit that arrives after the price is read with it', async () => {
+  await load('<p id="x"><span id="n">$2</span></p><div id="ready">$1</div>');
+  await until(() => text('#x'), '0.02000 SOL');
+  await page.evaluate(() => n.insertAdjacentHTML('afterend', '<span> billion</span>'));
+  await until(() => text('#x'), '20.00M SOL');
 });
 test('a split price made of adjacent text nodes is read again when digits arrive between them', async () => {
   await load('<p id="x"></p><div id="ready">$1</div>');

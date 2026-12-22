@@ -25,8 +25,11 @@
 - Checkout and payment pages and card forms are left in USD, and the list of protected financial sites grew from 30 domains to about 110.
 - A bare `$` is left alone on pages that price in another dollar currency.
 - The popup says why a page isn't being converted.
+- Written-out units are part of the amount: `$2 billion` is converted as two billion dollars, not as `$2` with "billion" left after it.
 
 ### Changed
 
+- `$0` shows as `0 SOL`.
+- Amounts from a million SOL up are shortened, as in `34.45M SOL` (Autistic precision still shows every digit).
 - Large pages convert much faster: text is measured in batches before anything is written.
 - The first conversion waits for the page to finish loading and go idle, so React and Vue apps can take over their markup first.
