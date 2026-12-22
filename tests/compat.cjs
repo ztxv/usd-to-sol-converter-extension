@@ -464,3 +464,23 @@ test('aggressive page CSS cannot reshape the converted price', async () => {
   });
   assert.deepEqual(look, {display: 'inline', padding: '0px', size: '14px', logo: 14});
 });
+
+// Runs on its own browser: reloading the extension would break the shared one.
+test('after an extension reload the next page change returns the page to USD', async () => {
+  const own = await launch({extension: process.env.EXTENSION_DIR, rate: 100});
+  try {
+    const tab = await own.context.newPage();
+    const errors = [];
+    tab.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    await own.goto(tab, '<p id="t">Was $5, now $3</p>');
+    await tab.waitForFunction(() => document.querySelectorAll('[data-solified]').length === 2);
+    await own.worker.evaluate(() => chrome.runtime.reload()).catch(() => {});
+    await tab.waitForTimeout(500);
+    await tab.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<p>New $7</p>'));
+    await tab.waitForFunction(() => !document.querySelector('[data-solified]'));
+    assert.equal(await tab.locator('#t').textContent(), 'Was $5, now $3');
+    assert.deepEqual(errors, []);
+  } finally {
+    await own.close();
+  }
+});

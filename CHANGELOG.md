@@ -1,0 +1,31 @@
+# Changelog
+
+## 1.5.0
+
+### Fixed
+
+- Prices split across elements, such as `$19` with superscript `99`, no longer convert as `$19` with the cents left behind.
+- Converting no longer removes or replaces the page's own text nodes. This fixes framework errors, stale prices after a re-render, and cloned content that couldn't be restored.
+- `$49.99 CAD` and `CA $49.99` are no longer read as US dollars.
+- `$1 299` written with a no-break space is no longer converted as `$1`.
+- `$10-$20` converts both ends, not just one.
+- Prices behind an open dialog, on pages that mark themselves `aria-hidden` or `inert`, are converted.
+- A cached quote that had expired could stay in use. It is now replaced, or the page returns to USD.
+- A manual refresh during a routine price request is no longer lost, and a wrong system clock can no longer block retries for hours.
+- A trailing dot in an address (`chase.com.`) no longer bypasses protection.
+- After the extension is reloaded, open tabs return to USD instead of throwing errors.
+- The popup fits within Chrome's height limit.
+
+### Added
+
+- Ranges, `K`/`M`/`B`/`bn`/`T` suffixes, `$.99` and `US $` prices.
+- Split prices on any site, not only Amazon's markup.
+- Open shadow DOM.
+- Checkout and payment pages and card forms are left in USD, and the list of protected financial sites grew from 30 domains to about 110.
+- A bare `$` is left alone on pages that price in another dollar currency.
+- The popup says why a page isn't being converted.
+
+### Changed
+
+- Large pages convert much faster: text is measured in batches before anything is written.
+- The first conversion waits for the page to finish loading and go idle, so React and Vue apps can take over their markup first.
