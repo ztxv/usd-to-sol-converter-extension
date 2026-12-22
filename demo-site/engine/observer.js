@@ -10,8 +10,9 @@
   const BATCH = 100; // text nodes read together before any is written
   const BUDGET = 12; // milliseconds of work before yielding to the page
   const DANGLING = /(?:\$|usd)\s*$/i;
-  const LATE_AFTER = /^(?:[.,]?\d|(?:bn|[KkMBT])(?![A-Za-z]))|^\s*(?:\d{2}\s*$|\(?(?:CAD|AUD|NZD|HKD|SGD|MXN)(?![A-Za-z]))/;
-  const LATE_BEFORE = /(?:(?:^|[^A-Za-z])(?:USD|US|CAD|AUD|NZD|HKD|SGD|CA|AU|NZ|HK|MX|C|A|R|NT)|\d[.,]?|\$)\s*$/;
+  const LATE_AMOUNT = /^(?:[.,]?\d|(?:bn|[KkMBT])(?![A-Za-z]))/;
+  const LATE_CODE = /^\s*\(?(?:CAD|AUD|NZD|HKD|SGD|MXN)(?![A-Za-z])/;
+  const LATE_CURRENCY = /(?:(?:^|[^A-Za-z])(?:USD|US|CAD|AUD|NZD|HKD|SGD|CA|AU|NZ|HK|MX|C|A|R|NT)|\$)\s*$/;
 
   // root: what to convert. rate(), settings(), options() and allowed() are read when needed.
   function create({root, rate, settings, options = () => ({}), allowed = () => true}) {
@@ -19,6 +20,7 @@
     let timer = null;
     let queue = new Set();
     let history = new WeakMap(); // element -> how often the same text has been converted there
+    let marked = false; // until a "$" or "USD" turns up, no change can matter to a price
     const roots = new Set();
     const changed = new Set();
     const removed = new Set();
@@ -50,32 +52,44 @@
       }
       return scope;
     }
-    // The converted price, if any, whose text sits directly before or after node.
-    function recordBeside(node, side) {
-      // Comments, empty text and undisplayed elements take no room between the two.
-      const blank = item => item && !converter.ownerOf(item) && (item.nodeType === 8 ||
-        (item.nodeType === 3 ? !item.data.trim() : item.nodeType === 1 && getComputedStyle(item).display === 'none'));
-      const skip = item => { while (blank(item)) item = item[side]; return item; };
-      for (let current = node, level = 0; current && current !== root && level < 3; level++, current = current.parentElement) {
-        let near = skip(current[side]);
-        if (!near) continue;
-        while (!converter.ownerOf(near) && near.firstChild) {
-          near = skip(side === 'previousSibling' ? near.lastChild : near.firstChild);
-          if (!near) return undefined;
-        }
-        return converter.ownerOf(near);
-      }
-      return undefined;
+    // The converted price right before or after node, with the two pieces of text that meet there.
+    // Like the scanner, this stops at anything that isn't an inline wrapper.
+    function beside(node, side) {
+      const near = scanner.neighbor(node, side, true)?.node;
+      const record = near && converter.ownerOf(near);
+      if (!record) return null;
+      const ours = scanner.edge(node, side === 'previousSibling' ? 'nextSibling' : 'previousSibling', true);
+      return {record, theirs: near, ours, price: near.parentElement?.closest(scanner.MARKER)};
     }
-    // Text that arrives beside a converted price can change what it was: late cents or "M" or "CAD"
-    // after it, a currency name or more digits before it. Undo, and let the next scan read it whole.
+    // Late cents, "M" or "CAD" after a price change what it was.
+    function changedByNext({theirs, ours, price}) {
+      if (!price || !ours) return false;
+      const text = ours.data.slice(0, 12);
+      const where = () => scanner.placement(theirs, ours);
+      const twoDigits = /^\s*\d{2}\s*$/.test(text);
+      if (LATE_CODE.test(text) || (twoDigits && scanner.raised(ours, theirs))) return where() !== 'apart';
+      // A one- or three-digit superscript is a footnote marker, not more of the number.
+      const footnote = !twoDigits && /^\d/.test(text) && ours.parentElement.closest('sup');
+      return LATE_AMOUNT.test(text) && !footnote && where() === 'touching';
+    }
+    // So does a currency name before it, or more digits before "299 USD".
+    function changedByPrevious({theirs, ours, price}) {
+      if (!price || !ours) return false;
+      const text = ours.data.slice(-12);
+      const digits = /^\d/.test(price.dataset.originalUsd) && /\d[.,]?\s*$/.test(text);
+      return (digits || LATE_CURRENCY.test(text)) && scanner.placement(ours, theirs) !== 'apart';
+    }
+    // Text that arrives beside a converted price: undo it, and let the next scan read it whole.
     function checkBeside(node) {
-      const text = node.textContent;
-      const before = recordBeside(node, 'previousSibling');
-      const after = recordBeside(node, 'nextSibling');
+      if (!marked) return;
+      const before = beside(node, 'previousSibling');
+      const after = beside(node, 'nextSibling');
       // Something put inside a converted price changes it, whatever it says.
-      if (before && (before === after || LATE_AFTER.test(text.slice(0, 12)))) changed.add(before);
-      if (after && LATE_BEFORE.test(text.slice(-12))) changed.add(after);
+      if (before && after && before.record === after.record) changed.add(before.record);
+      else {
+        if (before && changedByNext(before)) changed.add(before.record);
+        if (after && changedByPrevious(after)) changed.add(after.record);
+      }
     }
     // Text already holding a converted price can still have a "$" or a second price left in it,
     // which a change next door may complete. reopen: undo that record so it is read again.
@@ -88,7 +102,7 @@
     // A change can give the text beside it a new meaning: a waiting "$" gets its number, or digits
     // that ran into a price go away.
     function recheckNeighbors(nodes, reopen) {
-      for (const node of nodes) {
+      for (const node of marked ? nodes : []) {
         if (!node.isConnected) continue;
         if (node.nodeType === 3) reread(node, reopen);
         // The "$" may be a few pieces away: "$" + "1,299" + "M" + the text that changed.
@@ -167,6 +181,7 @@
       const copies = [];
       const found = scanner.collect(node, {onShadow: watchShadow, onCopy: span => copies.push(span)});
       for (const text of found) queue.add(text);
+      marked ||= found.length > 0 || copies.length > 0;
       for (const span of copies) {
         const parent = converter.adopt(span);
         if (parent) roots.add(parent);
@@ -268,6 +283,7 @@
       appearances.disconnect();
       queue = new Set();
       history = new WeakMap();
+      marked = false;
       roots.clear();
       edited.clear();
       freed.clear();

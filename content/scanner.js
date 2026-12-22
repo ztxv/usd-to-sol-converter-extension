@@ -80,30 +80,34 @@
     return 'visible';
   }
 
-  // The first text inside node, coming from one side. false means "stop looking", null means "nothing here".
-  function edge(node, side) {
-    if (node.nodeType === 3) return node.data ? node : null;
+  // The first non-blank text inside node, coming from one side. false means "stop looking", null means
+  // "nothing here". into: also look inside SOLify's own spans. gap.spaced: blank text was passed over.
+  function edge(node, side, into, gap) {
+    if (node.nodeType === 3) {
+      if (node.data.trim()) return node;
+      if (node.data && gap) gap.spaced = true;
+      return null;
+    }
     if (node.nodeType !== 1) return null;
-    if (!PASSIVE.has(node.localName) || node.matches(MARKER)) return false;
+    if (!PASSIVE.has(node.localName) || (!into && node.matches(MARKER))) return false;
     const {display} = getComputedStyle(node);
     if (display === 'none' || clipped(node)) return null;
     for (let child = side === 'nextSibling' ? node.firstChild : node.lastChild; child; child = child[side]) {
-      const found = edge(child, side);
+      const found = edge(child, side, into, gap);
       if (found !== null) return found;
     }
     return null;
   }
   // The nearest non-blank text before or after node, looking through inline wrappers.
-  function neighbor(node, side) {
-    let spaced = false;
+  function neighbor(node, side, into) {
+    const gap = {spaced: false};
     let current = node;
     for (let level = 0; level < 3; level++) {
       for (let sibling = current[side]; sibling; sibling = sibling[side]) {
-        const found = edge(sibling, side);
+        const found = edge(sibling, side, into, gap);
         if (found === false) return null;
         if (!found) continue;
-        if (!found.data.trim()) { spaced = true; continue; }
-        return {node: found, spaced: spaced || (side === 'nextSibling' ? /^\s/ : /\s$/).test(found.data)};
+        return {node: found, spaced: gap.spaced || (side === 'nextSibling' ? /^\s/ : /\s$/).test(found.data)};
       }
       current = current.parentElement;
       if (!current || !PASSIVE.has(current.localName)) return null;
@@ -373,5 +377,5 @@
     return found;
   }
 
-  globalThis.SolifyScanner = {MARKER, collect, plan, blocked, neighbor};
+  globalThis.SolifyScanner = {MARKER, collect, plan, blocked, neighbor, edge, placement, raised};
 })();

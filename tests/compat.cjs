@@ -345,6 +345,35 @@ for (const [name, [html, first, change, then, restored]] of Object.entries(later
   });
 }
 
+// Numbers that keep changing near a price, but aren't part of it, must not disturb it.
+const tickers = {
+  'in the next paragraph': '<p>$10</p><p id="n">0</p>',
+  'in the next block': '<div>$10</div><div id="n">0</div>',
+  'spaced apart on the same line': '<span>$10</span><span id="n" style="margin-left:30px">0</span>',
+  'spaced apart, two digits': '<span>$10</span><span id="n" style="margin-left:30px">00</span>',
+  'before the price': '<span id="n">0</span> <span>sold at $10</span>',
+  'in the next table cell': '<table><tbody><tr><td>$10</td><td id="n">0</td></tr></tbody></table>'
+};
+for (const [name, html] of Object.entries(tickers)) {
+  test(`a counter ${name} leaves the price converted`, async () => {
+    await load(html);
+    await until(() => page.locator('#t [data-solified]').count(), 1);
+    const reverted = await page.evaluate(async () => {
+      let reverted = 0;
+      new MutationObserver(list => {
+        for (const item of list) for (const node of item.removedNodes) if (node.dataset?.solified) reverted++;
+      }).observe(t, {subtree: true, childList: true});
+      for (let i = 10; i < 30; i++) {
+        n.firstChild.data = String(i);
+        await new Promise(resolve => setTimeout(resolve, 60));
+      }
+      return reverted;
+    });
+    assert.equal(reverted, 0, 'the converted price was undone');
+    assert.match(await text('#t'), /0\.1000 SOL/);
+  });
+}
+
 // ---------------------------------------------------------------- page-level protections
 test('pages in another dollar currency convert only explicit USD', async () => {
   await off();
