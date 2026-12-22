@@ -1,7 +1,7 @@
 // Keeps a page converted: the first scan, then only what changes afterwards. No polling.
 (() => {
   const scanner = globalThis.SolifyScanner;
-  const {marker} = globalThis.SolifyDetector;
+  const {detect, marker} = globalThis.SolifyDetector;
   const converter = globalThis.SolifyConverter;
   const WATCH = {
     subtree: true, childList: true, characterData: true,
@@ -9,8 +9,9 @@
   };
   const BATCH = 100; // text nodes read together before any is written
   const BUDGET = 12; // milliseconds of work before yielding to the page
+  const DANGLING = /(?:\$|usd)\s*$/i;
   const LATE_AFTER = /^(?:[.,]?\d|(?:bn|[KkMBT])(?![A-Za-z]))|^\s*(?:\d{2}\s*$|\(?(?:CAD|AUD|NZD|HKD|SGD|MXN)(?![A-Za-z]))/;
-  const LATE_BEFORE = /(?:(?:^|[^A-Za-z])(?:USD|US|CAD|AUD|NZD|HKD|SGD|CA|AU|NZ|HK|MX|C|A|R|NT)|\d[.,]?)\s*$/;
+  const LATE_BEFORE = /(?:(?:^|[^A-Za-z])(?:USD|US|CAD|AUD|NZD|HKD|SGD|CA|AU|NZ|HK|MX|C|A|R|NT)|\d[.,]?|\$)\s*$/;
 
   // root: what to convert. rate(), settings(), options() and allowed() are read when needed.
   function create({root, rate, settings, options = () => ({}), allowed = () => true}) {
@@ -22,6 +23,7 @@
     const changed = new Set();
     const removed = new Set();
     const edited = new Set(); // where something changed, to re-check the prices on either side
+    const freed = new Set(); // converted text the page has moved or rewritten, to read once undone
     const shadows = new Set();
     const mutations = new MutationObserver(list => { ingest(list); schedule(); });
     // Prices inside closed menus, tabs and dialogs are converted when they come on screen.
@@ -69,33 +71,44 @@
     // after it, a currency name or more digits before it. Undo, and let the next scan read it whole.
     function checkBeside(node) {
       const text = node.textContent;
-      if (LATE_AFTER.test(text.slice(0, 12))) {
-        const record = recordBeside(node, 'previousSibling');
-        if (record) changed.add(record);
-      }
-      if (LATE_BEFORE.test(text.slice(-12))) {
-        const record = recordBeside(node, 'nextSibling');
-        if (record) changed.add(record);
-      }
+      const before = recordBeside(node, 'previousSibling');
+      const after = recordBeside(node, 'nextSibling');
+      // Something put inside a converted price changes it, whatever it says.
+      if (before && (before === after || LATE_AFTER.test(text.slice(0, 12)))) changed.add(before);
+      if (after && LATE_BEFORE.test(text.slice(-12))) changed.add(after);
+    }
+    // Text already holding a converted price can still have a "$" or a second price left in it,
+    // which a change next door may complete. reopen: undo that record so it is read again.
+    function reread(node, reopen) {
+      if (!node || !marker.test(node.data)) return;
+      const record = converter.ownerOf(node);
+      if (!record) queue.add(node);
+      else if (reopen && (DANGLING.test(node.data) || detect(node.data).length)) changed.add(record);
     }
     // A change can give the text beside it a new meaning: a waiting "$" gets its number, or digits
     // that ran into a price go away.
-    function recheckNeighbors() {
-      for (const node of edited) {
+    function recheckNeighbors(nodes, reopen) {
+      for (const node of nodes) {
         if (!node.isConnected) continue;
-        if (node.nodeType === 3 && marker.test(node.data)) queue.add(node);
+        if (node.nodeType === 3) reread(node, reopen);
+        // The "$" may be a few pieces away: "$" + "1,299" + "M" + the text that changed.
         for (const side of ['previousSibling', 'nextSibling']) {
-          const near = scanner.neighbor(node, side)?.node;
-          if (near && marker.test(near.data)) queue.add(near);
+          let near = node;
+          for (let hop = 0; hop < 3; hop++) {
+            near = scanner.neighbor(near, side)?.node;
+            if (!near || marker.test(near.data)) break;
+          }
+          reread(near, reopen);
         }
       }
-      edited.clear();
+      nodes.clear();
     }
     function ingest(list) {
       for (const {type, target, addedNodes, removedNodes, previousSibling, nextSibling} of list) {
         if (type === 'attributes') { roots.add(target); continue; }
         const owner = converter.ownerOf(target);
         if (owner) changed.add(owner);
+        if (owner && type === 'characterData') freed.add(target);
         if (type === 'characterData') {
           if (owner) converter.touch(target);
           else {
@@ -107,7 +120,10 @@
           continue;
         }
         for (const node of addedNodes) {
-          if (converter.ownerOf(node)) continue;
+          if (converter.ownerOf(node)) {
+            freed.add(node);
+            continue;
+          }
           roots.add(widen(node));
           checkBeside(node);
           edited.add(node);
@@ -115,9 +131,11 @@
         for (const node of removedNodes) removed.add(node);
         if (removedNodes.length && !owner) {
           edited.add(previousSibling || nextSibling || target);
-          // What the removal brought together.
-          for (const near of [previousSibling, nextSibling]) {
-            if (near && near.nodeType !== 8 && !converter.ownerOf(near)) checkBeside(near);
+          // What the removal brought together. Beside a converted price, look at the text across the gap.
+          for (const [near, across] of [[previousSibling, 'nextSibling'], [nextSibling, 'previousSibling']]) {
+            if (!near || near.nodeType === 8) continue;
+            const arrived = converter.ownerOf(near) ? scanner.neighbor(near, across)?.node : near;
+            if (arrived) checkBeside(arrived);
           }
         }
       }
@@ -132,7 +150,10 @@
         if (node.nodeType === 1 && !node.isConnected) appearances.unobserve(node);
       }
       removed.clear();
-      for (const record of changed) for (const parent of converter.release(record)) roots.add(parent);
+      for (const record of changed) {
+        for (const {node, parent} of record.parts) if (node.parentNode !== parent) freed.add(node);
+        for (const parent of converter.release(record)) roots.add(parent);
+      }
       changed.clear();
     }
     function watchShadow(shadow) {
@@ -201,13 +222,18 @@
           converter.restoreUnsafe(node);
           if (!ancestor) scan(node);
         }
-        recheckNeighbors();
+        recheckNeighbors(edited, true);
+        settle();
+        for (const node of freed) if (node.isConnected) checkBeside(node);
+        // Without reopening others, so that records can't keep undoing each other.
+        recheckNeighbors(freed, false);
+        settle();
         const deadline = performance.now() + BUDGET;
         while (queue.size && performance.now() < deadline) convertBatch();
       } finally {
         // Everything recorded since takeRecords() above is SOLify's own work.
         mutations.takeRecords();
-        if (queue.size || roots.size || edited.size) schedule(queue.size ? 0 : 32);
+        if (queue.size || roots.size || edited.size || freed.size) schedule(queue.size ? 0 : 32);
       }
     }
     function start() {
@@ -244,6 +270,7 @@
       history = new WeakMap();
       roots.clear();
       edited.clear();
+      freed.clear();
       shadows.clear();
     }
     return {start, stop, rerender, get running() { return running; }};

@@ -318,7 +318,19 @@ const later = {
     'a.querySelector("i").remove()', '$1019', '$1019'],
   '"USD" and a count appear after a converted price': [
     '<p id="a"><span>$5</span></p>', '0.05000 SOL',
-    'a.insertAdjacentHTML("beforeend", " <span>USD</span> <span>3</span> left")', '0.05000 SOL USD 3 left', '$5 USD 3 left']
+    'a.insertAdjacentHTML("beforeend", " <span>USD</span> <span>3</span> left")', '0.05000 SOL USD 3 left', '$5 USD 3 left'],
+  'the amount arrives after "now $" in a text already holding a price': [
+    '<p id="a"></p><script>a.append("Was $80, now $")</script>', 'Was 0.8000 SOL, now $',
+    'a.append("49")', 'Was 0.8000 SOL, now 0.4900 SOL', 'Was $80, now $49'],
+  'a second price is freed when the currency code before it goes': [
+    '<p id="a"><span>CAD</span><span>$10-$20</span></p>', 'CAD$10-0.2000 SOL',
+    'a.firstChild.firstChild.data = "Now "', 'Now 0.1000 SOL-0.2000 SOL', 'Now $10-$20'],
+  'the page puts something inside a split price': [
+    '<p id="a"><span>$</span><span>1,299</span></p>', '12.990 SOL',
+    'a.lastChild.before(Object.assign(document.createElement("b"), {textContent: "CAD "}))', '$CAD 1,299', '$CAD 1,299'],
+  '"$" arrives before a price written with its code': [
+    '<p id="a"><span></span><span> 49.99 USD</span></p>', '0.4999 SOL',
+    'a.firstChild.textContent = "now $"', 'now 0.4999 SOL', 'now $ 49.99 USD']
 };
 for (const [name, [html, first, change, then, restored]] of Object.entries(later)) {
   test(`after conversion: ${name}`, async () => {
