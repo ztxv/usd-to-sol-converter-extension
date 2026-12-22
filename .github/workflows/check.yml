@@ -14,3 +14,24 @@ jobs:
           node-version: 22
           package-manager-cache: false
       - run: node --test tests/unit.cjs tests/rates.cjs
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --package-lock=false playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Install React and Vue outside the repository
+        run: npm install --prefix "$RUNNER_TEMP/frameworks" react@18 react-dom@18 vue@3
+      - run: node tests/browser.cjs
+      - run: node tests/compat.cjs
+      - run: node tests/frameworks.cjs
+        env:
+          FRAMEWORKS_DIR: ${{ runner.temp }}/frameworks
+      - run: node tests/fuzz.cjs

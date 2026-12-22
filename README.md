@@ -146,6 +146,8 @@ If both providers fail, SOLify keeps using a quote less than 15 minutes old and 
 | `api.coinbase.com`, `api.kraken.com` | Price requests from the service worker. |
 | Web-accessible `assets/solana.svg` | The bundled inline logo. |
 
+The full policy is in [PRIVACY.md](PRIVACY.md).
+
 ### Pages SOLify leaves alone
 
 - **Financial sites.** A built-in list of about 110 banks, credit unions, brokers, exchanges, wallets, payment, tax, payroll and credit services, including their subdomains, plus hosts that are plainly banks (`*.bank`, `onlinebanking.*`).
@@ -202,7 +204,9 @@ Sharing the demo link in iMessage, Slack, Discord, X or LinkedIn shows a branded
 
 The production code has no dependencies. After you edit it, click **Reload** on SOLify in `chrome://extensions`, then reload the test page. To debug, inspect the service worker from the extension card for price errors, or right-click the popup and choose **Inspect** for its UI.
 
-**Fast tests** (Node.js 18+, also run in CI):
+CI runs every suite below except the timings in `perf.cjs`.
+
+**Fast tests** (Node.js 18+):
 
 ```sh
 node --test tests/unit.cjs tests/rates.cjs
@@ -227,6 +231,8 @@ FRAMEWORKS_DIR=/tmp/frameworks node tests/frameworks.cjs
 ```
 
 Set `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH` to reuse existing tooling, and `SOLIFY_SCREENSHOTS` to save screenshots from `browser.cjs`. `compat.cjs` and `perf.cjs` accept `EXTENSION_DIR` to run against another build, and `fuzz.cjs` takes `FUZZ_SEEDS`, `FUZZ_STEPS` and `FUZZ_SEED`.
+
+**Store package.** `scripts/package.sh` writes `dist/solify-<version>.zip` with only the files the extension needs.
 
 **Local playground.** Run this from the repository root, then open [127.0.0.1:8080/tests/demo.html](http://127.0.0.1:8080/tests/demo.html) with the extension loaded:
 
@@ -270,6 +276,10 @@ Not every price on every site is converted. When SOLify can't be sure, it leaves
 ## Roadmap
 
 BTC and ETH, more display modes, and Firefox support. None of these are built yet.
+
+## License
+
+The code is under the [MIT License](LICENSE). The Inter font in `scripts/fonts/` is under the SIL Open Font License, and the Solana logo is its owner's trademark, so neither is covered.
 
 ## Disclaimer
 

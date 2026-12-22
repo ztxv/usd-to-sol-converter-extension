@@ -29,6 +29,7 @@
 
 ### Changed
 
+- Added an MIT license and a privacy policy, a script that builds the store package, and browser tests in CI.
 - `$0` shows as `0 SOL`.
 - Amounts from a million SOL up are shortened, as in `34.45M SOL` (Autistic precision still shows every digit).
 - Large pages convert much faster: text is measured in batches before anything is written.
