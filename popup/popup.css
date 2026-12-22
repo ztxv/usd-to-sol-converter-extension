@@ -19,7 +19,7 @@ body {
 }
 
 main {
-  padding:18px 22px;
+  padding:16px 22px 14px;
 }
 
 header,.brand,.header-right,.market-top,.market-bottom,.coin,.toggle-row,.select-row,.preview,footer {
@@ -269,7 +269,7 @@ select {
 .preview>span {
   font-size:8px;
   letter-spacing:1.2px;
-  color:#817b90;
+  color:#908a9f;
 }
 
 .preview output {
@@ -332,9 +332,9 @@ button:focus-visible,select:focus-visible {
 footer {
   justify-content:center;
   gap:6px;
-  color:#787482;
+  color:#8a8695;
   font-size:9px;
-  margin-top:14px;
+  margin-top:12px;
 }
 
 .privacy-dot {
