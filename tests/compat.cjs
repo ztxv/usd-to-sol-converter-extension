@@ -526,6 +526,17 @@ test('the rest of a range is converted once the currency name after it goes', as
   await until(() => text('#x'), '0.1000 SOL-0.2000 SOL');
 });
 
+test('a currency word moved away from its number takes its text with it', async () => {
+  await load('<p id="x"></p><div id="ready">$1</div>');
+  await page.evaluate(() => {
+    window.code = document.createTextNode(' USD');
+    x.append('19.99', code, ' and more');
+  });
+  await until(() => text('#x'), '0.1999 SOL and more');
+  await page.evaluate(() => x.append(code));
+  await until(() => text('#x'), '19.99 and more USD');
+});
+
 // Runs on its own browser: reloading the extension would break the shared one.
 test('after an extension reload the next page change returns the page to USD', async () => {
   const own = await launch({extension: process.env.EXTENSION_DIR, rate: 100});

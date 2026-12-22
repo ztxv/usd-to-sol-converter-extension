@@ -90,6 +90,8 @@
         owners.set(child, record);
       }
     }
+    // The later pieces of a price must also stay where they are next to the earlier ones.
+    for (const part of record.parts.slice(1)) part.follows = part.node.previousSibling;
     records.add(record);
     return true;
   }
@@ -116,7 +118,8 @@
   const inPlace = ({node, parent}) => node.parentNode === parent && node.isConnected;
   // Also still in one run: a page that reorders its own text nodes would leave our span behind.
   const together = ({node, added}) => added.every((child, i) => child.previousSibling === (i ? added[i - 1] : node));
-  const intact = record => record.parts.every(part => inPlace(part) && together(part)) &&
+  const intact = record => record.parts.every((part, i) => inPlace(part) && together(part) &&
+      (!i || part.node.previousSibling === part.follows)) &&
     record.spans.every(inPlace) && record.extras.every(inPlace) &&
     record.links.every(([element, parent]) => element.parentNode === parent);
 
