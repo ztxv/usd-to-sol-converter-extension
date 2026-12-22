@@ -43,7 +43,7 @@ It's for fun and display only. There's no wallet, no account and no trading. You
 - **Reads real-world prices.** `$5`, `$1,299.99`, `US$49`, `49 USD`, `$10–$20`, `$2.5M`, `$19.99/mo` and more. See [what gets converted](#what-gets-converted).
 - **Reads prices built from pieces.** Stores often draw `$19⁹⁹` as three or four elements. SOLify reads them as one price when they sit together on screen.
 - **Three display styles.** **Logo** (inline Solana mark, the default), **Clean** (`1.002 SOL`) and **Ticker** (`1.002 $SOL`).
-- **Three precision modes.** **Meme** (2 decimals), **Normal** (adapts to the size of the amount) and **Autistic** (every digit JavaScript gives you). From a million SOL up, Meme and Normal shorten the number (`34.45M SOL`). Tiny amounts show as `<0.000001 SOL` instead of a misleading zero, and `$0` shows as `0 SOL`.
+- **Three precision modes.** **Meme** (2 decimals), **Normal** (adapts to the size of the amount) and **Degen** (every digit JavaScript gives you). From a million SOL up, Meme and Normal shorten the number (`34.45M SOL`). Tiny amounts show as `<0.000001 SOL` instead of a misleading zero, and `$0` shows as `0 SOL`.
 - **Hover for the original.** Every converted amount keeps its original USD text in a tooltip.
 - **Restores exactly.** *Restore USD on this page* puts back the original text, character for character. The page's own text nodes are never replaced, so frameworks keep working with them.
 - **Keeps up with live pages.** Prices a site adds, changes or re-renders later are picked up in small batches, without polling.
@@ -90,7 +90,7 @@ Visit any site with dollar prices. Click the SOLify icon to change settings. The
 | --- | --- |
 | **Conversion** | Global on/off switch. |
 | **Display** | Logo, Clean or Ticker. |
-| **Precision** | Meme, Normal or Autistic. |
+| **Precision** | Meme, Normal or Degen. |
 | **Original on hover** | Show the original USD text in a tooltip. |
 | **This site** | Turn conversion off for the current hostname. The setting persists. |
 | **Restore USD** | Pause the current page until you resume or reload. |

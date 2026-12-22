@@ -53,6 +53,10 @@ function getRate(force = false) {
   }
   return pending;
 }
+// 1.5.0 renamed the "autistic" precision mode to "degen". Rewrite a setting saved under the old name,
+// each time the worker starts: onInstalled doesn't fire for every way an extension gets updated.
+chrome.storage.local.get('settings').then(({settings}) => settings?.precisionMode === 'autistic' &&
+  chrome.storage.local.set({settings: {...settings, precisionMode: 'degen'}})).catch(() => {});
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.id !== chrome.runtime.id || !['GET_RATE', 'REFRESH_RATE'].includes(message?.type)) return;
   (async () => {

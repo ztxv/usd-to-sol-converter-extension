@@ -102,7 +102,7 @@ const extension = path.resolve(__dirname, '..');
     await wait(() => document.querySelector('#million')?.textContent.includes('1.00M $SOL'));
     assert.equal(await page.locator('#million img').count(), 0);
     assert.equal(await page.locator('#million [data-solified]').getAttribute('title'), null);
-    await worker.evaluate(async () => chrome.storage.local.set({settings:{precisionMode:'autistic'}}));
+    await worker.evaluate(async () => chrome.storage.local.set({settings:{precisionMode:'degen'}}));
     await wait(() => document.querySelector('#million')?.textContent.includes(String(100e6/99.82)));
     const tabId = await worker.evaluate(async () => {
       for (const tab of await chrome.tabs.query({})) {

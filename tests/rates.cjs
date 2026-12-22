@@ -118,3 +118,15 @@ test('the worker only contacts the two price providers, without identifying data
     assert.ok(options.signal, 'requests time out');
   }
 });
+test('a saved "autistic" precision setting is moved to "degen" and the rest is kept', async () => {
+  const saved = {enabled: false, displayStyle: 'ticker', precisionMode: 'autistic', disabledDomains: ['example.com']};
+  const app = setup({settings: saved});
+  await new Promise(setImmediate);
+  assert.deepEqual({...app.data.settings}, {...saved, precisionMode: 'degen'});
+  for (const settings of [undefined, {precisionMode: 'meme'}]) {
+    const other = setup(settings ? {settings} : {});
+    await new Promise(setImmediate);
+    assert.equal(other.data.settings, settings, 'nothing else is rewritten');
+  }
+  assert.equal(app.calls(), 0);
+});

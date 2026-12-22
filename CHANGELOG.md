@@ -29,8 +29,9 @@
 
 ### Changed
 
+- The every-digit precision mode is now called **Degen**. A saved choice carries over.
 - Added an MIT license and a privacy policy, a script that builds the store package, and browser tests in CI.
 - `$0` shows as `0 SOL`.
-- Amounts from a million SOL up are shortened, as in `34.45M SOL` (Autistic precision still shows every digit).
+- Amounts from a million SOL up are shortened, as in `34.45M SOL` (Degen precision still shows every digit).
 - Large pages convert much faster: text is measured in batches before anything is written.
 - The first conversion waits for the page to finish loading and go idle, so React and Vue apps can take over their markup first.

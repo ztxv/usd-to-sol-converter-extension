@@ -303,7 +303,7 @@ test('display and precision changes apply to split prices', async () => {
   await load('<p><span>$</span><span>19</span><sup>99</sup></p>');
   await on({displayStyle: 'ticker', precisionMode: 'meme'});
   await until(() => text('#t'), '0.20 $SOL');
-  await on({displayStyle: 'logo', precisionMode: 'autistic'});
+  await on({displayStyle: 'logo', precisionMode: 'degen'});
   await until(() => text('#t'), String(19.99 / 100) + ' SOL');
   assert.equal(await page.locator('#t img').count(), 1);
 });

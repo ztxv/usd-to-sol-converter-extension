@@ -8,7 +8,7 @@
   function format(value, mode = 'normal') {
     if (!Number.isFinite(value) || value < 0) return null;
     if (value === 0) return '0';
-    if (mode === 'autistic') return plain(value);
+    if (mode === 'degen') return plain(value);
     // "34.45M" rather than a long row of digits. 999,999.999 rounds up into the next unit.
     for (const [size, suffix] of [[1e12, 'T'], [1e9, 'B'], [1e6, 'M']]) {
       if (value >= size * 0.999995) {

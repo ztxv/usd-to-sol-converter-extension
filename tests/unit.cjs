@@ -27,18 +27,22 @@ test('reject partial and unrelated currency matches', () => {
 test('precision, invalid rates, tiny positive values', () => {
   assert.equal(convert(100,99.82,'normal'), '1.002');
   assert.equal(convert(100,99.82,'meme'), '1.00');
-  assert.equal(convert(100,99.82,'autistic'), String(100/99.82));
+  assert.equal(convert(100,99.82,'degen'), String(100/99.82));
   assert.equal(convert(.5,100,'normal'), '0.005000');
   assert.equal(convert(.000001,100,'normal'), '<0.000001');
   assert.equal(convert(.5,100,'meme'), '0.01');
   for (const rate of [0, -1, NaN, Infinity]) assert.equal(convert(100,rate), null);
-  for (const mode of ['normal', 'meme', 'autistic']) assert.equal(format(0, mode), '0');
+  for (const mode of ['normal', 'meme', 'degen']) assert.equal(format(0, mode), '0');
 });
 test('protected subdomains and validated preferences', () => {
   assert.equal(SolifySites.isProtected('secure.chase.com'), true);
   assert.equal(SolifySites.isProtected('notchase.com'), false);
   assert.equal(SolifySites.isProtected('chase.com.evil.test'), false);
   assert.equal(SolifySettings.normalize({precisionMode:'wrong'}).precisionMode, 'normal');
+});
+test('a saved setting under the old precision name carries over', () => {
+  assert.equal(SolifySettings.normalize({precisionMode: 'autistic'}).precisionMode, 'degen');
+  assert.equal(SolifySettings.normalize({precisionMode: 'degen'}).precisionMode, 'degen');
 });
 const amounts = (text, options) => detect(text, options).map(m => m.high === undefined ? m.usd : [m.usd, m.high]);
 const expect = (cases, options) => {
@@ -119,7 +123,7 @@ test('large amounts are scaled', () => {
   assert.equal(format(999999.999), '1.00M');
   assert.equal(format(999999999), '1.00B');
   assert.equal(format(2.5e12, 'meme'), '2.50T');
-  assert.equal(format(34446000, 'autistic'), '34446000', 'the full-precision mode keeps every digit');
+  assert.equal(format(34446000, 'degen'), '34446000', 'the full-precision mode keeps every digit');
 });
 test('tickers, code, math and malformed numbers', () => {
   expect([
@@ -152,11 +156,11 @@ test('labels: ranges, ticker, zero, huge and tiny amounts', () => {
   assert.equal(label({usd: 0, high: 20}, 100, {...settings, displayStyle: 'ticker'}), '0–0.2000 $SOL');
   assert.equal(label({usd: 10}, 0, settings), null);
   assert.equal(label({usd: 10, high: Infinity}, 100, settings), null);
-  // Autistic mode keeps every digit but never switches to exponent notation.
-  assert.equal(format(1e-8, 'autistic'), '0.00000001');
-  assert.equal(format(1.5e-7, 'autistic'), '0.00000015');
-  assert.match(format(0.000001 / 99.82, 'autistic'), /^0\.00000001\d+$/);
-  assert.equal(format(0, 'autistic'), '0');
+  // Degen mode keeps every digit but never switches to exponent notation.
+  assert.equal(format(1e-8, 'degen'), '0.00000001');
+  assert.equal(format(1.5e-7, 'degen'), '0.00000015');
+  assert.match(format(0.000001 / 99.82, 'degen'), /^0\.00000001\d+$/);
+  assert.equal(format(0, 'degen'), '0');
   assert.equal(convert(1e12, 100, 'normal'), '10.00B');
 });
 test('protected hosts, including lookalikes and trailing dots', () => {
