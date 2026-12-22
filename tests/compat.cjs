@@ -564,6 +564,12 @@ for (const [name, [change, want]] of Object.entries(grown)) {
     await until(() => text('#x'), want);
   });
 }
+test('text written into the "$" element in front of the "$" is read with it', async () => {
+  await load('<p id="x"><span id="dollar">$</span><span>49</span></p><div id="ready">$1</div>');
+  await until(() => text('#x'), '0.4900 SOL');
+  await page.evaluate(() => dollar.prepend('1'));
+  await until(() => text('#x'), '1$49');
+});
 test('a split price made of adjacent text nodes is read again when digits arrive between them', async () => {
   await load('<p id="x"></p><div id="ready">$1</div>');
   await page.evaluate(() => { window.amount = document.createTextNode('999'); x.append('$', amount); });

@@ -81,8 +81,13 @@
       return LATE_AMOUNT.test(text) && !footnote && where() === 'touching';
     }
     // So does a currency name before it, or more digits before "299 USD".
-    function changedByPrevious({theirs, ours, price}) {
-      if (!price || !ours) return false;
+    function changedByPrevious({record, theirs, ours, price}) {
+      if (!ours) return false;
+      // Written into a split price's own element, touching the front of its emptied "$".
+      const first = record.parts[0].node;
+      if (first.data === '' && first.parentNode === ours.parentNode && /\S$/.test(ours.data) &&
+          ours.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING) return true;
+      if (!price) return false;
       const text = ours.data.slice(-12);
       const digits = /^\d/.test(price.dataset.originalUsd) && /\d[.,]?\s*$/.test(text);
       return (digits || LATE_CURRENCY.test(text)) && scanner.placement(ours, theirs) !== 'apart';
