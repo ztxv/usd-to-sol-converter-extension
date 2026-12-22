@@ -489,6 +489,29 @@ for (const [verb, change] of Object.entries({removes: 'm.firstChild.remove()', '
   });
 }
 
+test('digits given back when a split price is broken up are read with the price beside them', async () => {
+  await load('<s id="x"></s><p id="away"></p><div id="ready">$1</div>');
+  await page.evaluate(() => {
+    window.was = document.createTextNode(' now $ ');
+    x.append('$', '19', was, '19');
+  });
+  await page.waitForFunction(() => x.querySelectorAll('[data-solified]').length === 2);
+  await page.evaluate(() => away.append(was));
+  // What is left reads "$1919", which SOLify can't tell apart, so both pieces stay as written.
+  await until(() => text('#x'), '$1919');
+});
+
+test('a "USD" given back when a split price is rewritten joins the price after it', async () => {
+  await load('<p id="x"></p><div id="ready">$1</div>');
+  await page.evaluate(() => {
+    window.first = document.createTextNode('19.99 ');
+    x.append(first, document.createTextNode('USD '), '$2.5');
+  });
+  await until(() => text('#x'), '0.1999 SOL 0.02500 SOL');
+  await page.evaluate(() => { first.data = 'now '; });
+  await until(() => text('#x'), 'now 0.02500 SOL');
+});
+
 // Runs on its own browser: reloading the extension would break the shared one.
 test('after an extension reload the next page change returns the page to USD', async () => {
   const own = await launch({extension: process.env.EXTENSION_DIR, rate: 100});
