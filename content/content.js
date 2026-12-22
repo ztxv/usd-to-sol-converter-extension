@@ -49,12 +49,14 @@
     })();
     return request;
   }
-  // Let server-rendered apps finish taking over their markup before the first change to it.
+  // Let server-rendered apps finish taking over their markup before the first change to it: wait for
+  // load (or 1.5 s), then for the page to go idle, which outlasts time-sliced hydration.
   const settled = new Promise(resolve => {
-    if (document.readyState === 'complete') resolve();
+    const whenIdle = () => requestIdleCallback(() => resolve(), {timeout: 1000});
+    if (document.readyState === 'complete') whenIdle();
     else {
-      addEventListener('load', resolve, {once: true});
-      setTimeout(resolve, 1500);
+      addEventListener('load', whenIdle, {once: true});
+      setTimeout(whenIdle, 1500);
     }
   });
   function armExpiry() {
