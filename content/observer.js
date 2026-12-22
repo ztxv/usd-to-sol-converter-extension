@@ -141,6 +141,13 @@
           roots.add(widen(node));
           checkBeside(node);
           edited.add(node);
+          // A moved element can bring converted prices with it, next to text that changes what they were.
+          if (marked && node.nodeType === 1 && converter.within(node).size) {
+            for (const side of ['previousSibling', 'nextSibling']) {
+              const outside = scanner.neighbor(node, side)?.node;
+              if (outside && !converter.ownerOf(outside)) checkBeside(outside);
+            }
+          }
         }
         for (const node of removedNodes) removed.add(node);
         if (removedNodes.length && !owner) {

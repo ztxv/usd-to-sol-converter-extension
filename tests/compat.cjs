@@ -465,6 +465,21 @@ test('aggressive page CSS cannot reshape the converted price', async () => {
   assert.deepEqual(look, {display: 'inline', padding: '0px', size: '14px', logo: 14});
 });
 
+const moved = {
+  'a waiting "$"': ['<p id="x"><span>$</span></p><div><b id="n">1,299 USD</b></div>', 'x.append(n)', '12.990 SOL'],
+  'its superscript cents': ['<p id="x"><sup>99</sup></p><div><span id="n">$19</span></div>', 'x.prepend(n)', '0.1999 SOL'],
+  'a currency name': ['<p id="x">CA </p><div><span id="n">$5</span></div>', 'x.append(n)', 'CA $5'],
+  'the rest of its suffix': ['<p id="x"><b>M</b></p><div><span id="n">$5</span></div>', 'x.prepend(n)', '50,000.00 SOL']
+};
+for (const [name, [html, change, want]] of Object.entries(moved)) {
+  test(`a converted price moved next to ${name} is read again`, async () => {
+    await load(html + '<div id="ready">$1</div>');
+    await page.waitForFunction(() => document.querySelector('#ready [data-solified]'));
+    await page.evaluate(change);
+    await until(() => text('#x'), want);
+  });
+}
+
 // Runs on its own browser: reloading the extension would break the shared one.
 test('after an extension reload the next page change returns the page to USD', async () => {
   const own = await launch({extension: process.env.EXTENSION_DIR, rate: 100});
