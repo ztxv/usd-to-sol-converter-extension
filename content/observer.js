@@ -5,7 +5,7 @@
   const converter = globalThis.SolifyConverter;
   const WATCH = {
     subtree: true, childList: true, characterData: true,
-    attributes: true, attributeFilter: ['hidden', 'aria-hidden', 'contenteditable', 'inert']
+    attributes: true, attributeFilter: ['hidden', 'aria-hidden', 'contenteditable']
   };
   const BATCH = 100; // text nodes read together before any is written
   const BUDGET = 12; // milliseconds of work before yielding to the page

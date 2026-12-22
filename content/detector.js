@@ -24,6 +24,8 @@
   const codeAfter = new RegExp(String.raw`^\+?\s*\(?(?:${otherCodes})(?![A-Za-z])(?!\s*\$?\s*\d)`);
   const wordsAfter = /^\+?\s*(?:(?:Canadian|Australian|New Zealand|Hong Kong|Singapore)\s+dollars?|(?:(?:Mexican|Argentine|Chilean|Colombian)\s+)?pesos?)\b/i;
   const tickerAfter = /^\s*\$?(?:SOL|BTC|ETH|USDC|USDT)(?![A-Za-z])/;
+  // "million" stays in the page as written, but a currency named after it still counts.
+  const scaleWord = /^\s*(?:thousand|million|billion|trillion)(?![A-Za-z])/i;
 
   const toNumber = (text, suffix) => Number(text.replaceAll(',', '')) * (scales[suffix] || 1);
   const valid = value => Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER;
@@ -59,7 +61,8 @@
 
       const bare = raw.startsWith('$') && !/usd$/i.test(raw);
       if (codeBefore.test(head)) continue;
-      if (bare && (!bareDollar || countryBefore.test(head) || codeAfter.test(rest) || wordsAfter.test(rest) || tickerAfter.test(rest))) continue;
+      const named = rest.replace(scaleWord, '');
+      if (bare && (!bareDollar || countryBefore.test(head) || codeAfter.test(named) || wordsAfter.test(named) || tickerAfter.test(rest))) continue;
 
       let value;
       let top;

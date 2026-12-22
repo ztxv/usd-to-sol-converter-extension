@@ -253,6 +253,19 @@ test('prices in menus, tabs and dialogs convert when they are opened', async () 
   await until(() => text('#menu'), '0.3000 SOL0.4000 SOL');
   await until(() => text('#d p'), '0.5000 SOL');
 });
+test('prices in page regions marked aria-hidden behind a dialog are still converted', async () => {
+  await load('<main aria-hidden="true"><p>Shoes $115</p></main> <div><i aria-hidden="true">$99</i></div>');
+  await until(() => text('#t'), 'Shoes 1.150 SOL $99');
+  await load('<p>Socks $14</p>', {enabled: false});
+  await page.evaluate(() => t.setAttribute('aria-hidden', 'true'));
+  await on();
+  await scanned();
+  await until(() => text('#t'), 'Socks 0.1400 SOL');
+});
+test('prices that a dialog has made inert are still converted', async () => {
+  await load('<main inert><h2>A $1,000 gift</h2></main> <div inert><b>$5</b></div>');
+  await until(() => text('#t'), 'A 10.000 SOL gift 0.05000 SOL');
+});
 test('a dialog that marks the page aria-hidden does not flip prices back to USD', async () => {
   await load('<div id="x"><p>$10</p></div>');
   await until(() => text('#x'), '0.1000 SOL');

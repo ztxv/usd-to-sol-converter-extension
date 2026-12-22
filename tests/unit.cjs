@@ -85,7 +85,8 @@ test('other dollar currencies are never read as US dollars', () => {
     ['C$5', []], ['CA$5', []], ['A$5', []], ['AU$5', []], ['NZ$5', []], ['HK$5', []], ['S$5', []], ['SGD 5', []],
     ['NT$100', []], ['R$10', []], ['MX$10', []], ['CA $5', []], ['AU\u00a0$5', []], ['CAD: $5', []], ['CAD$5', []],
     ['$49.99 CAD', []], ['$49.99 (CAD)', []], ['$5 AUD', []], ['$100 MXN', []], ['$100 pesos', []],
-    ['$20 Canadian dollars', []], ['$20 Australian dollar', []], ['$1,500 COP', []]
+    ['$20 Canadian dollars', []], ['$20 Australian dollar', []], ['$1,500 COP', []],
+    ['$100 million CAD', []], ['$5 billion Canadian dollars', []], ['$2.5 Million (AUD)', []], ['$3 million pesos', []]
   ]);
   // A second amount that merely starts with a currency code doesn't disqualify the first.
   expect([['$100 (CAD 135)', [100]], ['US$5 or CAD 7', [5]], ['only in CA, $5 extra', [5]]]);

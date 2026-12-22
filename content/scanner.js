@@ -3,10 +3,11 @@
   const {detect, marker} = globalThis.SolifyDetector;
   const MARKER = '[data-solified="true"]';
   const XHTML = 'http://www.w3.org/1999/xhtml';
-  // Never converted: form controls, anything editable, code, math, and content the page has switched off.
+  // Never converted: form controls, anything editable, code, math, and hidden content.
   const UNSAFE = 'script,style,noscript,template,textarea,input,select,option,code,pre,kbd,samp,' +
     'svg,math,canvas,iframe,object,embed,title,head,button,[role="textbox"],[role="spinbutton"],' +
-    '[contenteditable]:not([contenteditable="false"]),[hidden],[inert],.a-price > .a-offscreen,' +
+    // Not [inert]: that only switches off interaction, and the text behind a dialog stays on screen.
+    '[contenteditable]:not([contenteditable="false"]),[hidden],.a-price > .a-offscreen,' +
     // A price widget that contains controls is left alone as a whole.
     '.a-price > [aria-hidden]:has(input,select,textarea,button),' +
     // Code viewers and math renderers that don't use <code>, <pre> or <math>.
@@ -60,11 +61,15 @@
     siblings(element).some(other => /\d/.test(other.textContent) && clipped(other));
   const hasStyledTwin = element =>
     siblings(element).some(other => other.getAttribute('aria-hidden') === 'true' && /\d/.test(other.textContent));
-  // aria-hidden content is converted only when it is that visible half of a pair.
+  // Dialog libraries mark whole page regions aria-hidden while they are still on screen, which says
+  // nothing about the prices inside them.
+  const isPageRegion = element =>
+    element.localName === 'main' || element === document.body || element.parentElement === document.body;
+  // Otherwise aria-hidden content is converted only when it is the visible half of such a pair.
   function ariaAllowed(node) {
     for (let hidden = elementOf(node).closest('[aria-hidden="true"]'); hidden;
       hidden = hidden.parentElement?.closest('[aria-hidden="true"]')) {
-      if (!hasSpokenTwin(hidden)) return false;
+      if (!isPageRegion(hidden) && !hasSpokenTwin(hidden)) return false;
     }
     return true;
   }
