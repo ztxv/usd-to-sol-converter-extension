@@ -153,6 +153,21 @@ If both providers fail, SOLify keeps using a quote less than 15 minutes old and 
 
 These can't be overridden from the popup. No list is complete, so use **This site** to switch off anywhere else you'd rather not convert.
 
+## Performance
+
+SOLify doesn't poll. It reads text in batches before writing, and afterwards looks only at what changed. Medians of five runs from `tests/perf.cjs` on large generated pages, compared with 1.4.4 on the same machine (4 vCPUs, headless Chromium 159):
+
+| Page | 1.4.4 | 1.5.0 |
+| --- | --- | --- |
+| Convert 3,000 prices | 4.0 s | 0.47 s |
+| Convert 5,000 prices | 24.4 s | 0.92 s |
+| Layouts for 3,000 prices | 3,000 | 30 |
+| Longest main-thread task, 5,000 prices | 1.7 s | under 50 ms |
+| Turn off and on 10 times, 900 prices | 17.1 s | 1.6 s |
+| JS heap, 5,000 prices | 3.1 MB | 5.8 MB |
+
+The extra memory is the record kept for each price so it can be restored exactly. Synthetic pages show how the code scales, not how fast any particular site will be.
+
 ## Demo site
 
 [`demo-site/`](demo-site) is a static page that runs SOLify's real detector, formatter and converter against a simulated browser with three sites, next to a working copy of the popup. It also has a "paste anything" playground. Nothing to install. **[Open the live demo →](https://solify-extension.vercel.app/)**
