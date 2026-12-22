@@ -246,8 +246,8 @@ Not every price on every site is converted. When SOLify can't be sure, it leaves
 - A bare `$` is assumed to be USD unless the page points elsewhere. That guess can be wrong.
 - Only visible DOM text changes. A site that reads back its own text, and anything you copy, will contain SOL.
 - On React and Vue sites, SOLify waits for the page to load and go idle before the first change. If part of a page hydrates later than that, the framework may log a mismatch warning and re-render that part.
-- Changes made only through CSS to what is visible aren't noticed until a reload.
-- After many rapid page changes, a rearranged price can occasionally stay in USD until a reload.
+- Changes made only through CSS to what is visible aren't noticed. If a page hides just part of a converted price that way, the SOL figure stays until a reload.
+- When a page rearranges pieces of text that run into each other (digits against digits, a stray `$` or `USD`), an amount or currency word can be left as written, or read differently than after a reload.
 - After the extension is reloaded or updated, open tabs return to USD on their next change. Reload a tab to convert it again.
 - Turning a site off applies to that exact hostname. Restore USD applies to the current page only and resets on navigation or reload.
 
