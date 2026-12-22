@@ -480,6 +480,15 @@ for (const [name, [html, change, want]] of Object.entries(moved)) {
   });
 }
 
+for (const [verb, change] of Object.entries({removes: 'm.firstChild.remove()', 'moves away': 'away.append(m.firstChild)'})) {
+  test(`a "$" joins the number behind a price the page ${verb}`, async () => {
+    await load('<p id="x"><span>$</span><span id="m"> $5 </span><span>1,299 USD</span></p><p id="away"></p><div id="ready">$1</div>');
+    await page.waitForFunction(() => document.querySelectorAll('#x [data-solified]').length === 2);
+    await page.evaluate(change);
+    await until(() => text('#x'), '12.990 SOL');
+  });
+}
+
 // Runs on its own browser: reloading the extension would break the shared one.
 test('after an extension reload the next page change returns the page to USD', async () => {
   const own = await launch({extension: process.env.EXTENSION_DIR, rate: 100});

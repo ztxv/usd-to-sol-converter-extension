@@ -105,6 +105,7 @@ const driver = `
   const failures = [];
   const stale = [];
   let conversions = 0;
+  const seeds = process.env.FUZZ_SEED ? [Number(process.env.FUZZ_SEED)] : Array.from({length: SEEDS}, (_, i) => i + 1);
   try {
     const page = await app.context.newPage();
     const errors = [];
@@ -113,7 +114,6 @@ const driver = `
     const read = () => page.evaluate(() => [live.innerHTML, control.innerHTML, live.querySelectorAll('[data-solified]').length]);
     await set(false);
     await app.goto(page, `<p id="ready">$1</p><div id="live"></div><div id="control" contenteditable="true"></div><script>${driver}</script>`);
-    const seeds = process.env.FUZZ_SEED ? [Number(process.env.FUZZ_SEED)] : Array.from({length: SEEDS}, (_, i) => i + 1);
     for (const spaced of [true, false]) for (const seed of seeds) {
       await set(false);
       await page.waitForFunction(() => !ready.querySelector('[data-solified]'));
@@ -179,7 +179,7 @@ const driver = `
     if (process.env.FUZZ_SEED) console.log(`  steps: ${item.log.join('; ')}`);
   }
   const list = items => items.length ? ' (seeds ' + items.map(item => item.seed).join(', ') + ')' : '';
-  console.log(`${failures.length || stale.length ? 'FAIL' : 'PASS'}: ${SEEDS} seeds x ${STEPS} mutations x 2 vocabularies, ${conversions} converted prices seen at the end of runs, ` +
+  console.log(`${failures.length || stale.length ? 'FAIL' : 'PASS'}: ${seeds.length} seeds x ${STEPS} mutations x 2 vocabularies, ${conversions} converted prices seen at the end of runs, ` +
     `${failures.length} restored differently${list(failures)}, ${stale.length} differed from a fresh scan${list(stale)}.`);
   process.exitCode = failures.length || stale.length ? 1 : 0;
 })().catch(error => { console.error(error); process.exitCode = 1; });

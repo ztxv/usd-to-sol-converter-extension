@@ -172,7 +172,15 @@
       }
       removed.clear();
       for (const record of changed) {
-        for (const {node, parent} of record.parts) if (node.parentNode !== parent) freed.add(node);
+        const gone = record.parts.filter(({node, parent}) => node.parentNode !== parent);
+        for (const {node} of gone) freed.add(node);
+        // Taking out a span whose text has left brings its neighbours together.
+        for (const {node: span} of gone.length ? record.spans : []) {
+          for (const side of ['previousSibling', 'nextSibling']) {
+            const near = scanner.neighbor(span, side)?.node;
+            if (near && !converter.ownerOf(near)) freed.add(near);
+          }
+        }
         for (const parent of converter.release(record)) roots.add(parent);
       }
       changed.clear();
