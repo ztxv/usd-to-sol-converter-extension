@@ -79,13 +79,23 @@
       const digits = /^\d/.test(price.dataset.originalUsd) && /\d[.,]?\s*$/.test(text);
       return (digits || LATE_CURRENCY.test(text)) && scanner.placement(ours, theirs) !== 'apart';
     }
+    // Anything between the first and last piece of a price is part of it, even next to an emptied piece.
+    function encloses({parts}, node) {
+      const first = parts[0].node;
+      const last = parts[parts.length - 1].node;
+      return Boolean(node.textContent.trim()) && !node.contains(first) && !node.contains(last) &&
+        Boolean(first.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        Boolean(last.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_PRECEDING);
+    }
     // Text that arrives beside a converted price: undo it, and let the next scan read it whole.
     function checkBeside(node) {
       if (!marked) return;
       const before = beside(node, 'previousSibling');
       const after = beside(node, 'nextSibling');
       // Something put inside a converted price changes it, whatever it says.
-      if (before && after && before.record === after.record) changed.add(before.record);
+      const around = [before, after].find(found => found && encloses(found.record, node));
+      if (around) changed.add(around.record);
+      else if (before && after && before.record === after.record) changed.add(before.record);
       else {
         if (before && changedByNext(before)) changed.add(before.record);
         if (after && changedByPrevious(after)) changed.add(after.record);

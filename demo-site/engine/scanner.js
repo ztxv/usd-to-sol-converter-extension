@@ -297,7 +297,7 @@
         const span = pieces.slice(from.piece.index, to.piece.index + 1);
         if (span.some(piece => blocked(piece.node, forms) || !ariaAllowed(piece.node))) continue;
         // The number may carry on past this container.
-        if (!text.slice(match.end).trim() && continues(to.piece.node, 'nextSibling', match)) continue;
+        if (/^[.,]?\s*$/.test(text.slice(match.end)) && continues(to.piece.node, 'nextSibling', match)) continue;
         // The converted label takes the styling of the first digit, which is usually the large part.
         const anchor = span.find(piece => /\d/.test(piece.node.data));
         const shown = presentation(anchor.node);

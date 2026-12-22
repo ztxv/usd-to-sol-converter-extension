@@ -545,6 +545,33 @@ test('a range is left whole when a neighbouring element changes one end of it', 
   assert.equal(await text('#b'), 'CA $10-$20');
 });
 
+// The "$" piece of a split price is emptied when converted, so what arrives after it has a blank neighbour.
+const grown = {
+  'a new element of digits after the "$"': ['n.insertAdjacentHTML("beforebegin", "<span>1,</span>")', '19.990 SOL'],
+  'digits added inside the amount': ['n.prepend("1,")', '19.990 SOL'],
+  'digits added inside the "$" element': ['dollar.append("1,")', '19.990 SOL'],
+  'words between the "$" and the amount': ['n.insertAdjacentHTML("beforebegin", "<span> from </span>")', '$ from 999']
+};
+test('a thousands separator at the end of an element does not end the price', async () => {
+  await load('<p id="x"><span><i>$</i><i>1,</i></span><span>999</span></p>');
+  await until(() => text('#x'), '19.990 SOL');
+});
+for (const [name, [change, want]] of Object.entries(grown)) {
+  test(`a split price is read again after ${name}`, async () => {
+    await load('<p id="x"><span id="dollar">$</span><span id="n">999</span></p><div id="ready">$1</div>');
+    await until(() => text('#x'), '9.990 SOL');
+    await page.evaluate(change);
+    await until(() => text('#x'), want);
+  });
+}
+test('a split price made of adjacent text nodes is read again when digits arrive between them', async () => {
+  await load('<p id="x"></p><div id="ready">$1</div>');
+  await page.evaluate(() => { window.amount = document.createTextNode('999'); x.append('$', amount); });
+  await until(() => text('#x'), '9.990 SOL');
+  await page.evaluate(() => amount.before('1,'));
+  await until(() => text('#x'), '19.990 SOL');
+});
+
 // Runs on its own browser: reloading the extension would break the shared one.
 test('after an extension reload the next page change returns the page to USD', async () => {
   const own = await launch({extension: process.env.EXTENSION_DIR, rate: 100});
