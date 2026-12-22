@@ -10,6 +10,7 @@
   const BATCH = 100; // text nodes read together before any is written
   const BUDGET = 12; // milliseconds of work before yielding to the page
   const DANGLING = /(?:\$|usd)\s*$/i;
+  const RANGE_END = /^\s*[-–—]\s*\$/; // "-$20" left behind when only "$10" of a range was converted
   const LATE_AMOUNT = /^(?:[.,]?\d|(?:bn|[KkMBT])(?![A-Za-z]))/;
   const LATE_CODE = /^\s*\(?(?:CAD|AUD|NZD|HKD|SGD|MXN)(?![A-Za-z])/;
   const LATE_CURRENCY = /(?:(?:^|[^A-Za-z])(?:USD|US|CAD|AUD|NZD|HKD|SGD|CA|AU|NZ|HK|MX|C|A|R|NT)|\$)\s*$/;
@@ -97,7 +98,7 @@
       if (!node || !marker.test(node.data)) return;
       const record = converter.ownerOf(node);
       if (!record) queue.add(node);
-      else if (reopen && (DANGLING.test(node.data) || detect(node.data).length)) changed.add(record);
+      else if (reopen && (DANGLING.test(node.data) || RANGE_END.test(node.data) || detect(node.data).length)) changed.add(record);
     }
     // A change can give the text beside it a new meaning: a waiting "$" gets its number, or digits
     // that ran into a price go away.
@@ -174,7 +175,7 @@
       for (const record of changed) {
         // If the page moved or rewrote part of a price, the rest gets its text back and needs reading
         // again, and taking out the span brings its neighbours together.
-        const broken = record.parts.some(({node, parent, rewritten}) => rewritten || node.parentNode !== parent);
+        const broken = record.parts.some(part => part.rewritten) || !converter.intact(record);
         for (const {node} of broken ? record.parts : []) freed.add(node);
         for (const {node: span} of broken ? record.spans : []) {
           for (const side of ['previousSibling', 'nextSibling']) {

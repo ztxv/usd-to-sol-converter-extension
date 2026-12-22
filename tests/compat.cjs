@@ -512,6 +512,20 @@ test('a "USD" given back when a split price is rewritten joins the price after i
   await until(() => text('#x'), 'now 0.02500 SOL');
 });
 
+test('moving the wrapper around half of a price gives both halves their text back', async () => {
+  await load('<p id="x"><span id="half">19.99 </span><span>USD</span></p><p id="away"></p><div id="ready">$1</div>');
+  await until(() => text('#x'), '0.1999 SOL');
+  await page.evaluate(() => away.append(half));
+  await until(() => text('#x'), 'USD');
+  assert.equal(await text('#away'), '19.99');
+});
+test('the rest of a range is converted once the currency name after it goes', async () => {
+  await load('<p id="x">$10-$20<span id="code"> CAD</span></p><div id="ready">$1</div>');
+  await until(() => text('#x'), '0.1000 SOL-$20 CAD');
+  await page.evaluate(() => code.remove());
+  await until(() => text('#x'), '0.1000 SOL-0.2000 SOL');
+});
+
 // Runs on its own browser: reloading the extension would break the shared one.
 test('after an extension reload the next page change returns the page to USD', async () => {
   const own = await launch({extension: process.env.EXTENSION_DIR, rate: 100});

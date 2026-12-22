@@ -45,6 +45,19 @@
     return render(span, rate, settings) ? span : null;
   }
 
+  // For a price spread over several nodes: each element between a part and their common ancestor,
+  // with where it sat. A page that moves one of these has taken the price apart.
+  function wrappers(nodes) {
+    const links = [];
+    if (nodes.length < 2) return links;
+    for (const node of nodes) {
+      for (let element = node.parentNode; element && !nodes.every(other => element.contains(other)); element = element.parentNode) {
+        links.push([element, element.parentNode]);
+      }
+    }
+    return links;
+  }
+
   // plan.parts: [{node, ranges: [{start, end, match?}]}], ranges in order and not overlapping.
   function apply(plan, rate, settings) {
     if (plan.parts.some(({node}) => !node.parentNode || owners.has(node))) return false;
@@ -64,7 +77,7 @@
       }
       changes.push({node, original, kept: original.slice(0, ranges[0].start), added});
     }
-    const record = {parts: [], spans: [], extras: []};
+    const record = {parts: [], spans: [], extras: [], links: wrappers(changes.map(({node}) => node))};
     for (const {node, original, kept, added} of changes) {
       const parent = node.parentNode;
       node.data = kept;
@@ -104,7 +117,8 @@
   // Also still in one run: a page that reorders its own text nodes would leave our span behind.
   const together = ({node, added}) => added.every((child, i) => child.previousSibling === (i ? added[i - 1] : node));
   const intact = record => record.parts.every(part => inPlace(part) && together(part)) &&
-    record.spans.every(inPlace) && record.extras.every(inPlace);
+    record.spans.every(inPlace) && record.extras.every(inPlace) &&
+    record.links.every(([element, parent]) => element.parentNode === parent);
 
   // Puts one record's original text back and returns the parents worth scanning again.
   // Anything the page has since rewritten is left as the page wrote it.
