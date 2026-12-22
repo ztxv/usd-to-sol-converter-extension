@@ -12,6 +12,12 @@ const fixtures = {
   '1,000 product cards, 3,000 prices': {html: Array.from({length: 1000}, (_, i) => card(i)).join(''), expected: 3000},
   '5,000 single prices': {html: Array.from({length: 5000}, (_, i) => `<p>$${i}.25</p>`).join(''), expected: 5000}
 };
+// Only meaningful for builds that read split prices (1.5.0 onwards), so skipped for other builds.
+if (!process.env.EXTENSION_DIR) {
+  fixtures['1,000 split prices'] = {html: Array.from({length: 1000}, (_, i) => `<div><span>$</span><span>${i}</span><sup>99</sup></div>`).join(''), expected: 1000};
+  // Worst case for the split-price search: many currency words with no price anywhere near them.
+  fixtures['3,000 bare currency words'] = {html: Array.from({length: 3000}, () => '<div><span>Prices in USD</span> <span>or $</span> <span>whatever</span></div>').join(''), expected: 0};
+}
 
 async function metrics(cdp) {
   const {metrics: list} = await cdp.send('Performance.getMetrics');

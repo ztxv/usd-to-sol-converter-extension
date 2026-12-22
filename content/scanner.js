@@ -233,13 +233,31 @@
     return {text, map};
   }
 
+  // A cheap look before any styles are read: 'big' (stop climbing), 'digits' or 'none'.
+  function peek(container) {
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    let digits = false;
+    for (let texts = 0, length = 0; walker.nextNode();) {
+      const {data} = walker.currentNode;
+      length += data.length;
+      // Looser than flatten()'s limits, which don't count undisplayed text.
+      if (++texts > LIMIT.texts * 2 || length > LIMIT.length * 2) return 'big';
+      digits ||= /\d/.test(data);
+    }
+    return digits ? 'digits' : 'none';
+  }
+
   // A price spread over several text nodes, found by looking outward from the node with the currency marker.
   function composite(node, options, forms) {
     let container = node.parentNode;
-    for (let level = 0; container && level < LIMIT.levels && container !== document.documentElement; level++, container = container.parentNode) {
-      if (level && !PASSIVE.has(previousName)) break;
-      var previousName = container.localName;
-      const pieces = flatten(container);
+    for (let level = 0; container && level < LIMIT.levels && container !== document.documentElement; level++) {
+      const current = container;
+      // Climb out of inline wrappers only: a paragraph or list item is as far as one price reaches.
+      container = PASSIVE.has(current.localName) ? current.parentNode : null;
+      const seen = peek(current);
+      if (seen === 'big') break;
+      if (seen === 'none') continue;
+      const pieces = flatten(current);
       if (!pieces) break;
       const origin = pieces.findIndex(piece => piece.node === node);
       if (origin < 0) continue;

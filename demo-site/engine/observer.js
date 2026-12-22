@@ -58,7 +58,8 @@
         if (owner) changed.add(owner);
         if (type === 'characterData') {
           if (owner) converter.touch(target);
-          else roots.add(widen(target));
+          // Text that ticks many times between scans only needs to be widened once.
+          else if (!roots.has(target.parentNode)) roots.add(widen(target));
           continue;
         }
         for (const node of addedNodes) {

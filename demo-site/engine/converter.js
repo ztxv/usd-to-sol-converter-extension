@@ -83,7 +83,7 @@
 
   // The record that a node belongs to: one of its own text nodes, or anything inside one of its spans.
   const ownerOf = node => owners.get(node) ||
-    (node.parentElement?.dataset.solified === 'true' ? owners.get(node.parentElement) : undefined);
+    (node.parentNode && records.size ? owners.get(node.parentNode) : undefined);
   // The page wrote to a text node SOLify had trimmed. Its new value wins.
   function touch(node) {
     const part = owners.get(node)?.parts.find(item => item.node === node);
