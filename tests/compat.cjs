@@ -1,0 +1,373 @@
+// Layout, framework and safety fixtures run against the real extension in Chromium.
+//   node tests/compat.cjs
+//   EXTENSION_DIR=/path/to/other-build node tests/compat.cjs   (to show what a change fixed)
+// The quote is fixed at $100 per SOL, so $19.99 reads as 0.1999 SOL.
+const {test, before, after} = require('node:test');
+const assert = require('node:assert/strict');
+const {launch} = require('./harness.cjs');
+
+let app, page;
+before(async () => {
+  app = await launch({extension: process.env.EXTENSION_DIR, rate: 100});
+  page = await app.context.newPage();
+});
+after(async () => { await app.close(); });
+
+const on = (extra = {}) => app.settings({enabled: true, displayStyle: 'clean', ...extra});
+const off = () => app.settings({enabled: false});
+const flat = text => text.replace(/\s+/g, ' ').trim();
+// Visible markup only: fixture scripts are not part of what a person reads.
+const text = selector => page.locator(selector).evaluate(element => {
+  const copy = element.cloneNode(true);
+  for (const script of copy.querySelectorAll('script,style')) script.remove();
+  return copy.textContent;
+}).then(flat);
+const until = async (read, expected, message) => {
+  let actual;
+  for (let i = 0; i < 80; i++) {
+    actual = await read();
+    if (actual === expected) return;
+    await page.waitForTimeout(25);
+  }
+  assert.equal(actual, expected, message);
+};
+// A plain price on every page: once it has converted, SOLify has been over the whole document.
+const control = '<p id="control">$1</p>';
+const scanned = () => page.waitForFunction(() => document.querySelector('#control [data-solified]'), null, {timeout: 5000});
+
+async function load(html, {enabled = true, path, settings} = {}) {
+  await off();
+  await app.goto(page, `${control}<div id="t">${html}</div>`, path);
+  await page.waitForTimeout(40);
+  if (enabled) { await on(settings); await scanned(); }
+}
+const snapshot = () => page.evaluate(() => {
+  const root = document.getElementById('t');
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  window.textNodes = [];
+  while (walker.nextNode()) window.textNodes.push(walker.currentNode);
+  return root.innerHTML;
+});
+
+// Converts, then restores to identical markup with the very same text nodes.
+async function roundTrip(html, expected) {
+  await load(html, {enabled: false});
+  const markup = await snapshot();
+  await on();
+  await scanned();
+  await until(() => text('#t'), expected);
+  await off();
+  await until(() => page.locator('#t').innerHTML(), markup, 'restored markup');
+  assert.equal(await page.evaluate(() => {
+    const walker = document.createTreeWalker(document.getElementById('t'), NodeFilter.SHOW_TEXT);
+    return window.textNodes.every(node => walker.nextNode() === node) && !walker.nextNode();
+  }), true, 'original text nodes are still the ones in the page');
+}
+async function untouched(html) {
+  await load(html, {enabled: false});
+  const markup = await snapshot();
+  await on();
+  await scanned();
+  await page.waitForTimeout(120);
+  assert.equal(await page.locator('#t').innerHTML(), markup);
+}
+
+// ---------------------------------------------------------------- prices split across the DOM
+const splits = {
+  'superscript cents': ['<span>$</span><span>19</span><sup>99</sup>', '0.1999 SOL'],
+  'currency, amount, decimal and cents spans': ['<span class="currency">$</span><span class="amount">1,299</span><span class="decimal">.</span><span class="cents">99</span>', '13.000 SOL'],
+  'cents nested inside the dollars': ['<span>$49<span>.99</span></span>', '0.4999 SOL'],
+  'separate currency code': ['<div class="price"><span>USD</span> <strong>49.99</strong></div>', '0.4999 SOL'],
+  'code spaced only by CSS': ['<div><span style="margin-right:6px">USD</span><strong>49.99</strong></div>', '0.4999 SOL'],
+  'number followed by a code element': ['<div><b>49.99</b> <small>USD</small></div>', '0.4999 SOL'],
+  'superscript symbol and cents': ['<sup>$</sup><span style="font-size:32px">19</span><sup>95</sup>', '0.1995 SOL'],
+  'cents marked only by class': ['<span>$</span><span style="font-size:28px">24</span><span class="price-cents">98</span>', '0.2498 SOL'],
+  'cents raised with flexbox': ['<div style="display:inline-flex;align-items:flex-start"><span>$</span><span style="font-size:32px">24</span><span style="font-size:13px">98</span></div>', '0.2498 SOL'],
+  'bold symbol before a sentence': ['<p>The round was <b>$</b>100 million in total.</p>', 'The round was 1.000 SOL million in total.'],
+  'abbreviation in its own element': ['<span>$2.5</span><span>M</span>', '25,000.00 SOL'],
+  'split price inside a label and a unit': ['<p>Plan: <span><span>$</span><span>10</span></span><span>/mo</span></p>', 'Plan: 0.1000 SOL/mo'],
+  'two split prices, original struck through': ['<s><span>$</span><span>149</span><sup>99</sup></s> <b><span>$</span><span>99</span><sup>99</sup></b>', '1.500 SOL 0.9999 SOL'],
+  'split price next to a whole one': ['<span>Was $5, now <b>$</b>3 only</span>', 'Was 0.05000 SOL, now 0.03000 SOL only'],
+  'framework text nodes': ['<p id="x"></p><script>x.append("$", "49.99")</script>', '0.4999 SOL'],
+  'framework text nodes with surrounding copy': ['<p id="x"></p><script>x.append("Only $", "1,299", " today")</script>', 'Only 12.990 SOL today'],
+  'server-rendered comment separators': ['<p>$<!-- -->49.99</p>', '0.4999 SOL'],
+  'footnote marker stays a footnote': ['<p><span>$499</span><sup>1</sup></p>', '4.990 SOL1'],
+  'label and price in separate spans with a gap': ['<span>Model 15</span><span style="margin-left:12px">$799</span>', 'Model 157.990 SOL']
+};
+for (const [name, [html, expected]] of Object.entries(splits)) {
+  test(`split price: ${name}`, () => roundTrip(html, expected));
+}
+
+const unrelated = {
+  'digits run straight into the price': '<span>$5</span><span>2 left</span>',
+  'symbol and number stacked in blocks': '<div>$</div><div>19</div>',
+  'symbol and number in separate table cells': '<table><tbody><tr><td>$</td><td>100</td></tr></tbody></table>',
+  'line break between symbol and number': '<p>$<br>19</p>',
+  'code and number at opposite ends of a row': '<div style="display:flex;justify-content:space-between;width:500px"><span>USD</span><span>49</span></div>',
+  'struck symbol, plain number': '<p><s>$</s><span>49</span></p>',
+  'two numbers with nothing marking cents': '<span>$</span><span>19</span><span>99</span>',
+  'country code in its own element': '<p><span>CA</span><span>$100</span></p>',
+  'currency code in the next element': '<p><span>$100</span> <span>CAD</span></p>',
+  'split price in editable text': '<div contenteditable="true"><span>$</span><span>19</span><sup>99</sup></div>',
+  'prices in buttons, options and inputs': '<button>$<b>10</b></button><select><option>$10</option></select><input value="$10"><textarea>$10</textarea>',
+  'code viewers and rendered math': '<div class="blob-code">echo $1 $2</div><div class="monaco-editor"><span>$1</span></div><span class="katex">$1</span><div role="code">$5</div>',
+  'payment form with a card field': '<form><p>Total: $49.99</p><p><span>$</span><span>5</span></p><input autocomplete="cc-number"></form>',
+  'decorative copy hidden from assistive technology': '<span aria-hidden="true">$99</span>',
+  'split price inside a link with its own footnote link': '<p><span>$</span><a href="#1">19</a></p>'
+};
+for (const [name, html] of Object.entries(unrelated)) {
+  test(`leaves alone: ${name}`, () => untouched(html));
+}
+
+test('accessible pair: the visible copy converts, the spoken copy keeps USD', async () => {
+  await roundTrip('<div><span aria-hidden="true"><span>$</span><span style="font-size:28px">14</span><sup>97</sup></span>' +
+    '<span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">current price $14.97</span></div>',
+  '0.1497 SOLcurrent price $14.97');
+});
+
+test('links keep their listeners around split prices', async () => {
+  await load('<a id="a" href="#x"><span>$</span><span>19</span><sup>99</sup></a><script>window.clicks=0;a.onclick=e=>{e.preventDefault();clicks++}</script>');
+  await until(() => text('#a'), '0.1999 SOL');
+  await page.locator('#a [data-solified]').click();
+  assert.equal(await page.evaluate(() => window.clicks), 1);
+});
+
+// ---------------------------------------------------------------- frameworks and dynamic pages
+const framework = '<p id="x"></p><script>window.node = document.createTextNode("$5"); x.append(node);</script>';
+
+test('framework: an update to its own text node shows the new price', async () => {
+  await load(framework);
+  await until(() => text('#x'), '0.05000 SOL');
+  await page.evaluate(() => { window.node.data = '$10'; });
+  await until(() => text('#x'), '0.1000 SOL');
+  await page.evaluate(() => { window.node.nodeValue = 'Sold out'; });
+  await until(() => text('#x'), 'Sold out');
+});
+test('framework: it can still remove, replace and insert around its text node', async () => {
+  await load(framework);
+  await until(() => text('#x'), '0.05000 SOL');
+  assert.equal(await page.evaluate(() => {
+    x.insertBefore(document.createTextNode('From '), window.node);
+    x.removeChild(window.node);
+    return 'ok';
+  }), 'ok');
+  await until(() => text('#x'), 'From');
+  await page.evaluate(() => x.append(window.node));
+  await until(() => text('#x'), 'From 0.05000 SOL');
+});
+test('framework: updating one part of a split price recomputes it', async () => {
+  await load('<p id="x"></p><script>window.parts = ["$", "19"].map(t => document.createTextNode(t)); x.append(...parts);</script>');
+  await until(() => text('#x'), '0.1900 SOL');
+  await page.evaluate(() => { window.parts[1].data = '42'; });
+  await until(() => text('#x'), '0.4200 SOL');
+  await off();
+  await until(() => text('#x'), '$42');
+});
+test('framework: a price updated while SOLify is paused is not overwritten by restoring', async () => {
+  await load(framework);
+  await until(() => text('#x'), '0.05000 SOL');
+  await off();
+  await until(() => text('#x'), '$5');
+  await page.evaluate(() => { window.node.data = '$7'; });
+  await on();
+  await until(() => text('#x'), '0.07000 SOL');
+  await off();
+  await until(() => text('#x'), '$7');
+});
+test('a script that removes only the converted span does not lose the price', async () => {
+  await load('<p id="x">Now $25 each</p>');
+  await until(() => text('#x'), 'Now 0.2500 SOL each');
+  await page.evaluate(() => x.querySelector('[data-solified]').remove());
+  await until(() => text('#x'), 'Now 0.2500 SOL each');
+  await off();
+  await until(() => text('#x'), 'Now $25 each');
+});
+test('cloned markup, as carousels make, is restored too', async () => {
+  await load('<div id="slide"><p>$25</p><p><span>$</span><span>19</span><sup>99</sup></p></div>');
+  await until(() => text('#slide'), '0.2500 SOL0.1999 SOL');
+  await page.evaluate(() => { const copy = slide.cloneNode(true); copy.id = 'copy'; slide.after(copy); });
+  await until(() => text('#copy'), '0.2500 SOL0.1999 SOL');
+  await off();
+  await until(() => text('#copy'), '$25$19.99');
+  await until(() => text('#slide'), '$25$1999');
+});
+test('re-serialised innerHTML is still reversible', async () => {
+  await load('<div id="x"><p>Total $25.50</p></div>');
+  await until(() => text('#x'), 'Total 0.2550 SOL');
+  await page.evaluate(() => { x.innerHTML = x.innerHTML; });
+  await page.waitForTimeout(150);
+  await off();
+  await until(() => text('#x'), 'Total $25.50');
+});
+test('a removed and later reinserted product converts again and restores', async () => {
+  await load('<div id="x"><article id="card"><span>$</span><span>19</span><sup>99</sup></article></div>');
+  await until(() => text('#x'), '0.1999 SOL');
+  await page.evaluate(() => { window.card = document.getElementById('card'); card.remove(); });
+  await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(() => window.card.textContent), '$1999', 'detached markup is handed back clean');
+  await page.evaluate(() => x.append(window.card));
+  await until(() => text('#x'), '0.1999 SOL');
+  await off();
+  await until(() => text('#x'), '$1999');
+});
+test('moving converted content around keeps one label per price', async () => {
+  await load('<ul id="x"><li id="a">$10</li><li id="b">$20</li></ul>');
+  await until(() => text('#x'), '0.1000 SOL0.2000 SOL');
+  await page.evaluate(() => x.prepend(b));
+  await page.waitForTimeout(150);
+  assert.equal(await text('#x'), '0.2000 SOL0.1000 SOL');
+  assert.equal(await page.locator('#x [data-solified]').count(), 2);
+  await off();
+  await until(() => text('#x'), '$20$10');
+});
+test('cents that arrive after the dollars are folded into one price', async () => {
+  await load('<p id="x"><span>$</span><span>19</span></p>');
+  await until(() => text('#x'), '0.1900 SOL');
+  await page.evaluate(() => x.insertAdjacentHTML('beforeend', '<sup>99</sup>'));
+  await until(() => text('#x'), '0.1999 SOL');
+});
+test('virtualised list: recycled rows show their new prices', async () => {
+  await load('<ul id="x"><li>$1.00</li><li><span>$</span><span>2</span><sup>50</sup></li></ul>');
+  await until(() => text('#x'), '0.01000 SOL0.02500 SOL');
+  for (const [first, second] of [['$3', '4'], ['$5', '6']]) {
+    await page.evaluate(([first, second]) => {
+      x.children[0].textContent = first;
+      x.children[1].children[1].textContent = second;
+    }, [first, second]);
+  }
+  await until(() => text('#x'), '0.05000 SOL0.06500 SOL');
+});
+test('a site that keeps rewriting the same price is left alone instead of looping', async () => {
+  await load('<p id="x">$5</p><script>window.writes = 0; window.timer = setInterval(() => { x.textContent = "$5"; writes++; }, 60);</script>');
+  await page.waitForTimeout(2000);
+  await until(() => page.locator('#x [data-solified]').count(), 0);
+  assert.equal(await text('#x'), '$5');
+  await page.evaluate(() => clearInterval(window.timer));
+});
+test('prices in menus, tabs and dialogs convert when they are opened', async () => {
+  await load('<style>.closed{display:none}</style><div id="menu" class="closed"><p>$30</p><p><span>$</span><span>40</span></p></div>' +
+    '<details id="d"><summary>More</summary><p>$50</p></details>');
+  assert.equal(await page.locator('#menu [data-solified]').count(), 0);
+  await page.evaluate(() => { menu.classList.remove('closed'); d.open = true; });
+  await until(() => text('#menu'), '0.3000 SOL0.4000 SOL');
+  await until(() => text('#d p'), '0.5000 SOL');
+});
+test('a dialog that marks the page aria-hidden does not flip prices back to USD', async () => {
+  await load('<div id="x"><p>$10</p></div>');
+  await until(() => text('#x'), '0.1000 SOL');
+  await page.evaluate(() => x.setAttribute('aria-hidden', 'true'));
+  await page.waitForTimeout(150);
+  assert.equal(await text('#x'), '0.1000 SOL');
+});
+test('open shadow roots: initial, updated and restored', async () => {
+  await load('<div id="host"></div><script>window.shadow = host.attachShadow({mode:"open"}); shadow.innerHTML = "<p>$12</p><p><span>$</span><span>3</span><sup>50</sup></p>";</script>');
+  const read = () => page.evaluate(() => [...window.shadow.children].map(p => p.textContent).join('|'));
+  await until(read, '0.1200 SOL|0.03500 SOL');
+  await page.evaluate(() => window.shadow.append(Object.assign(document.createElement('p'), {textContent: '$7'})));
+  await until(read, '0.1200 SOL|0.03500 SOL|0.07000 SOL');
+  await off();
+  await until(read, '$12|$350|$7');
+});
+test('a shadow root inside editable content is left alone', async () => {
+  await load('<div contenteditable="true"><div id="host"></div></div><script>host.attachShadow({mode:"open"}).innerHTML = "<p>$12</p>";</script>');
+  await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(() => host.shadowRoot.textContent), '$12');
+});
+test('ten fast restore and resume cycles leave identical markup', async () => {
+  await load('<p>$5 and <span>$</span><span>19</span><sup>99</sup></p>', {enabled: false});
+  const markup = await snapshot();
+  await on();
+  await scanned();
+  await until(() => text('#t'), '0.05000 SOL and 0.1999 SOL');
+  for (let i = 0; i < 10; i++) { await off(); await on(); }
+  await until(() => text('#t'), '0.05000 SOL and 0.1999 SOL');
+  assert.equal(await page.locator('#t [data-solified]').count(), 2);
+  await off();
+  await until(() => page.locator('#t').innerHTML(), markup);
+});
+test('display and precision changes apply to split prices', async () => {
+  await load('<p><span>$</span><span>19</span><sup>99</sup></p>');
+  await on({displayStyle: 'ticker', precisionMode: 'meme'});
+  await until(() => text('#t'), '0.20 $SOL');
+  await on({displayStyle: 'logo', precisionMode: 'autistic'});
+  await until(() => text('#t'), String(19.99 / 100) + ' SOL');
+  assert.equal(await page.locator('#t img').count(), 1);
+});
+
+// ---------------------------------------------------------------- page-level protections
+test('pages in another dollar currency convert only explicit USD', async () => {
+  await off();
+  await app.goto(page, '<!doctype html><html lang="en-CA"><body><p id="control">US$1</p><div id="t">$49.99 · US$5 · 5 USD</div></body></html>');
+  await on();
+  await scanned();
+  await until(() => text('#t'), '$49.99 · 0.05000 SOL · 0.05000 SOL');
+});
+test('a page that declares CAD prices is left in CAD', async () => {
+  await off();
+  await app.goto(page, '<!doctype html><html lang="en"><head><meta property="og:price:currency" content="CAD"></head><body><p id="control">US$1</p><div id="t">$49.99</div></body></html>');
+  await on();
+  await scanned();
+  assert.equal(await text('#t'), '$49.99');
+});
+test('.ca hosts keep their dollars', async () => {
+  await off();
+  await page.route('https://store.example.ca/**', route => route.fulfill({contentType: 'text/html', body: '<p id="control">US$1</p><p id="t">$100</p>'}));
+  await page.goto('https://store.example.ca/item');
+  await on();
+  await scanned();
+  assert.equal(await text('#t'), '$100');
+});
+test('checkout addresses are never converted', async () => {
+  await off();
+  await page.route('https://shop.example.test/**', route => route.fulfill({contentType: 'text/html', body: '<p id="t">$100</p>'}));
+  await on();
+  await page.goto('https://shop.example.test/checkout/payment');
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator('#t').innerHTML(), '$100');
+});
+test('single-page navigation into a checkout restores USD, and out again converts', async () => {
+  await load('<p id="x">$10</p><div id="more"></div>');
+  await until(() => text('#x'), '0.1000 SOL');
+  await page.evaluate(() => { history.pushState({}, '', '/checkout'); more.innerHTML = '<p>$20</p>'; });
+  await until(() => text('#x'), '$10');
+  await page.waitForTimeout(100);
+  assert.equal(await text('#more'), '$20');
+  await page.evaluate(() => history.pushState({}, '', '/products'));
+  await until(() => text('#x'), '0.1000 SOL');
+  await until(() => text('#more'), '0.2000 SOL');
+});
+test('settings changed while a page sat in the back/forward cache apply on return', async () => {
+  await load('<p id="x">$10</p>');
+  await until(() => text('#x'), '0.1000 SOL');
+  const url = page.url();
+  await app.goto(page, '<p>elsewhere</p>');
+  await on({displayStyle: 'ticker'});
+  await page.goBack();
+  assert.equal(page.url(), url);
+  await until(() => text('#x'), '0.1000 $SOL');
+});
+test('an expired quote is replaced, or the page returns to USD', async () => {
+  await off();
+  // The quote expires about two seconds after the page starts using it.
+  await app.seedRate(100, Date.now() - 15 * 60_000 + 2500);
+  try {
+    await app.goto(page, '<p id="control">$1</p><div id="t">$10</div>');
+    await on();
+    await until(() => text('#t'), '0.1000 SOL');
+    await page.waitForTimeout(3500);
+    await until(() => text('#t'), '$10', 'providers are unreachable in tests, so the page goes back to USD');
+  } finally {
+    await app.seedRate(100);
+  }
+});
+test('aggressive page CSS cannot reshape the converted price', async () => {
+  await load('<style>span{display:block!important;padding:30px;margin:20px;background:red;font-size:40px}img{width:100%;padding:10px}</style><p style="font-size:14px">Cost $5 today</p>',
+    {settings: {displayStyle: 'logo'}});
+  await until(() => page.locator('#t [data-solified]').count(), 1);
+  const look = await page.locator('#t [data-solified]').evaluate(span => {
+    const style = getComputedStyle(span);
+    const img = span.querySelector('img').getBoundingClientRect();
+    return {display: style.display, padding: style.paddingTop, size: style.fontSize, logo: Math.round(img.width)};
+  });
+  assert.deepEqual(look, {display: 'inline', padding: '0px', size: '14px', logo: 14});
+});

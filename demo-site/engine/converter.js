@@ -7,6 +7,12 @@
   const records = new Set();
   const owners = new Map(); // part, span or extra text node -> record
   const rendered = new WeakMap(); // span -> {match, text}
+  // Page stylesheets that restyle every span or image must not reshape the price.
+  const important = rules => rules.map(rule => rule + '!important').join(';');
+  const BOX = ['margin:0', 'padding:0', 'border:0', 'background:none', 'box-shadow:none', 'float:none', 'position:static'];
+  const SPAN_STYLE = important(['display:inline', 'white-space:nowrap', 'font:inherit', 'color:inherit', ...BOX]);
+  const IMAGE_STYLE = important([...BOX, 'display:inline-block', 'width:1em', 'height:.8em', 'min-width:0',
+    'max-width:none', 'margin:0 .28em 0 0', 'vertical-align:baseline']);
 
   function render(span, rate, settings) {
     const data = rendered.get(span);
@@ -17,7 +23,7 @@
       const img = document.createElement('img');
       img.alt = '';
       img.setAttribute('aria-hidden', 'true');
-      img.style.cssText = 'all:unset!important;display:inline-block!important;width:1em!important;height:.8em!important;margin:0 .28em 0 0!important;vertical-align:baseline!important;';
+      img.style.cssText = IMAGE_STYLE;
       // A page that blocks the image keeps the text, without a broken icon.
       img.addEventListener('error', () => img.remove(), {once: true});
       img.src = chrome.runtime.getURL('assets/solana.svg');
@@ -34,8 +40,7 @@
     const span = document.createElement('span');
     span.dataset.solified = 'true';
     span.dataset.originalUsd = match.original;
-    // Page stylesheets that restyle every span must not reshape the price.
-    span.style.cssText = 'all:unset!important;display:inline!important;white-space:nowrap!important;';
+    span.style.cssText = SPAN_STYLE;
     rendered.set(span, {match});
     return render(span, rate, settings) ? span : null;
   }

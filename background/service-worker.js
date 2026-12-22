@@ -2,6 +2,7 @@ const TTL = 5 * 60_000;
 const MAX_AGE = 15 * 60_000;
 const COOLDOWN = 60_000;
 let pending;
+let pendingForced;
 const usable = (rate, age) => rate && Number.isFinite(rate.usd) && rate.usd > 0 &&
   Number.isFinite(rate.updatedAt) && Date.now() >= rate.updatedAt && Date.now() - rate.updatedAt < age;
 
@@ -28,21 +29,28 @@ async function fetchRate() {
 async function resolveRate(force) {
   const {rate, nextAttempt = 0, rateError = null} = await chrome.storage.local.get(['rate', 'nextAttempt', 'rateError']);
   if (!force && usable(rate, TTL)) return {rate, error: rateError};
-  if (Date.now() < nextAttempt) return {rate: usable(rate, MAX_AGE) ? rate : null, error: rateError || 'Please wait a moment before refreshing again.'};
+  // A wait longer than the cooldown means the clock has moved since it was saved.
+  if (Date.now() < nextAttempt && nextAttempt - Date.now() <= COOLDOWN) return {rate: usable(rate, MAX_AGE) ? rate : null, error: rateError || 'Please wait a moment before refreshing again.'};
   // Persist cooldown so worker restarts and many tabs cannot hammer the API.
   await chrome.storage.local.set({nextAttempt: Date.now() + COOLDOWN});
   try {
     const fresh = await fetchRate();
     await chrome.storage.local.set({rate: fresh, rateError: null});
-    return {rate: fresh, error: null};
+    return {rate: fresh, error: null, fetched: true};
   } catch {
     const error = 'Market price unavailable. Try again in a minute.';
     await chrome.storage.local.set({rateError: error});
-    return {rate: usable(rate, MAX_AGE) ? rate : null, error};
+    return {rate: usable(rate, MAX_AGE) ? rate : null, error, fetched: true};
   }
 }
 function getRate(force = false) {
-  if (!pending) pending = resolveRate(force).finally(() => { pending = null; });
+  if (!pending) {
+    pendingForced = force;
+    pending = resolveRate(force).finally(() => { pending = null; });
+  } else if (force && !pendingForced) {
+    // The request in flight may only be reading the cache. A manual refresh needs a new quote.
+    return pending.then(result => result.fetched ? result : getRate(true));
+  }
   return pending;
 }
 chrome.runtime.onMessage.addListener((message, sender, reply) => {

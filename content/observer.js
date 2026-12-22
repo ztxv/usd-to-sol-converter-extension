@@ -49,8 +49,7 @@
       if (!/^\s*(?:[.,]?\d|[KkMBT](?![A-Za-z]))/.test(node.textContent)) return;
       let previous = node.previousSibling;
       while (previous?.nodeType === 3 && !previous.data) previous = previous.previousSibling;
-      const record = previous && converter.ownerOf(previous);
-      if (record) changed.add(record);
+      if (previous) for (const record of converter.within(previous)) changed.add(record);
     }
     function ingest(list) {
       for (const {type, target, addedNodes, removedNodes} of list) {

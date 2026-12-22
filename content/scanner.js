@@ -126,7 +126,8 @@
     const a = before[before.length - 1];
     const b = after[0];
     const size = Math.max(a.height, b.height);
-    if (Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) <= -size * 0.15) return 'apart';
+    // They must share a line. Text stacked in neighbouring lines barely touches.
+    if (Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) < Math.min(a.height, b.height) * 0.25) return 'apart';
     // The larger of the two directions, so right-to-left pages work too.
     const gap = Math.max(b.left - a.right, a.left - b.right);
     return gap > size * 0.9 ? 'apart' : gap > size * 0.2 ? 'spaced' : 'touching';
@@ -256,7 +257,8 @@
         // The converted label takes the styling of the first digit, which is usually the large part.
         const anchor = span.find(piece => /\d/.test(piece.node.data));
         const shown = presentation(anchor.node);
-        if (shown === 'hidden') return {hidden: elementOf(anchor.node)};
+        // Watch the marker's element: it is what the next scan has to find.
+        if (shown === 'hidden') return {hidden: elementOf(node)};
         if (shown === 'spoken') return null;
         const found = {...match, original: match.original.replace(/\s+/g, ' ')};
         return {
@@ -294,7 +296,12 @@
       partial = true;
     }
     // "$" or "USD" with the number somewhere else.
-    if (partial || /(?:\$|usd)\s*$/i.test(data) || /^\s*usd(?![a-z])/i.test(data)) {
+    const dangling = /(?:\$|usd)\s*$/i.test(data) || /^\s*usd(?![a-z])/i.test(data);
+    if (!matches.length && !partial && !dangling) return null;
+    // Nothing can be measured until it is on screen.
+    const shown = presentation(node);
+    if (shown === 'hidden') return {hidden: elementOf(node)};
+    if (partial || dangling) {
       const split = composite(node, options, forms);
       if (split?.hidden) return split;
       if (split) {
@@ -306,10 +313,7 @@
         return split;
       }
     }
-    if (!matches.length) return null;
-    const shown = presentation(node);
-    if (shown === 'hidden') return {hidden: elementOf(node)};
-    if (shown === 'spoken') return null;
+    if (!matches.length || shown === 'spoken') return null;
     return {parts: [{node, ranges: matches.map(asRange)}]};
   }
 
