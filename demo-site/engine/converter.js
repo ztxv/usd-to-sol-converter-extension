@@ -1,149 +1,157 @@
+// Every change SOLify makes to a page, and the records needed to undo it.
+//
+// The page's own text nodes are never removed or replaced. Price characters are taken out of them and
+// SOLify's span is added alongside. Frameworks keep their references, so they can still update or
+// remove those nodes, and restoring is just writing the characters back.
 (() => {
-  // Amazon's visible price is aria-hidden because a sibling supplies the accessible USD label.
-  const priceVisual = '.a-price > [aria-hidden="true"]';
-  const marker = '[data-solified="true"]';
-  const unsafe = 'script,style,noscript,template,textarea,input,select,option,code,pre,kbd,samp,' +
-    'svg,math,canvas,iframe,object,embed,title,head,button,[role="textbox"],[role="spinbutton"],' +
-    '[contenteditable]:not([contenteditable="false"]),[hidden],[inert],' +
-    '[aria-hidden="true"]:not(.a-price > [aria-hidden="true"]),.a-price > .a-offscreen';
-  const records = new Map();
-  const own = node => (node.nodeType === 1 ? node : node.parentElement)?.closest(marker);
-  // One delegated handler keeps blocked images from leaving broken icons on the page.
-  document.addEventListener('error', event => {
-    const img = event.target;
-    if (img instanceof HTMLImageElement && records.has(img.parentElement)) img.remove();
-  }, true);
-  function safe(node) {
-    const parent = node.nodeType === 1 ? node : node.parentElement;
-    if (!parent || parent.namespaceURI !== 'http://www.w3.org/1999/xhtml' || parent.closest(unsafe) || own(node)) return false;
-    if (parent.isContentEditable) return false;
-    // Only measure text that actually contains a recognizable amount.
-    const style = getComputedStyle(parent);
-    return style.visibility !== 'hidden' && style.visibility !== 'collapse' && parent.getClientRects().length > 0;
-  }
-  function render(span, record, rate, settings) {
-    const amount = SolifyFormatting.convert(record.usd, rate, settings.precisionMode);
-    if (amount === null) return false;
-    const label = amount + (settings.displayStyle === 'ticker' ? ' $SOL' : ' SOL');
+  const records = new Set();
+  const owners = new Map(); // part, span or extra text node -> record
+  const rendered = new WeakMap(); // span -> {match, text}
+
+  function render(span, rate, settings) {
+    const data = rendered.get(span);
+    const label = SolifyFormatting.label(data.match, rate, settings);
+    if (label === null) return false;
     span.replaceChildren();
-    span.style.setProperty('display', 'inline', 'important');
-    span.style.setProperty('white-space', 'nowrap', 'important');
-    span.style.setProperty('font', 'inherit', 'important');
-    span.style.setProperty('color', 'inherit', 'important');
     if (settings.displayStyle === 'logo') {
       const img = document.createElement('img');
-      img.src = chrome.runtime.getURL('assets/solana.svg');
       img.alt = '';
       img.setAttribute('aria-hidden', 'true');
-      img.style.cssText = 'display:inline-block!important;width:1em!important;height:.8em!important;max-width:none!important;margin:0 .28em 0 0!important;vertical-align:baseline!important;border:0!important;box-shadow:none!important;';
+      img.style.cssText = 'all:unset!important;display:inline-block!important;width:1em!important;height:.8em!important;margin:0 .28em 0 0!important;vertical-align:baseline!important;';
+      // A page that blocks the image keeps the text, without a broken icon.
+      img.addEventListener('error', () => img.remove(), {once: true});
+      img.src = chrome.runtime.getURL('assets/solana.svg');
       span.append(img);
     }
     span.append(document.createTextNode(label));
-    if (settings.showOriginalOnHover) span.title = `Original: ${record.original}${record.original.includes('USD') ? '' : ' USD'}`;
+    const {original} = data.match;
+    if (settings.showOriginalOnHover) span.title = `Original: ${original}${/usd/i.test(original) ? '' : ' USD'}`;
     else span.removeAttribute('title');
-    record.rendered = span.textContent;
+    data.text = span.textContent;
     return true;
   }
-  function process(node, rate, settings) {
-    if (!node.isConnected) return;
-    if (node.nodeType === 1) {
-      if (!node.matches(priceVisual) || node.querySelector(marker) || !safe(node)) return;
-      // Only combine a complete price made of passive spans, never a product/card subtree.
-      if ([...node.querySelectorAll('*')].some(el => el.localName !== 'span' || el.matches(unsafe))) return;
-      const text = node.textContent.trim();
-      const matches = SolifyDetector.detect(text);
-      if (matches.length !== 1 || matches[0].original !== text) return;
-      const span = document.createElement('span');
-      span.dataset.solified = 'true';
-      span.dataset.originalUsd = text;
-      const record = {...matches[0], nodes: [...node.childNodes]};
-      if (!render(span, record, rate, settings)) return;
-      records.set(span, record);
-      node.replaceChildren(span);
-      return;
-    }
-    if (node.nodeType !== 3) return;
-    const matches = SolifyDetector.detect(node.data);
-    if (!matches.length || !safe(node)) return;
-    const fragment = document.createDocumentFragment();
-    let cursor = 0;
-    for (const match of matches) {
-      fragment.append(document.createTextNode(node.data.slice(cursor, match.start)));
-      const span = document.createElement('span');
-      span.dataset.solified = 'true';
-      span.dataset.originalUsd = match.original;
-      const record = {...match};
-      if (!render(span, record, rate, settings)) return;
-      records.set(span, record);
-      fragment.append(span);
-      cursor = match.end;
-    }
-    fragment.append(document.createTextNode(node.data.slice(cursor)));
-    node.replaceWith(fragment);
+  function createSpan(match, rate, settings) {
+    const span = document.createElement('span');
+    span.dataset.solified = 'true';
+    span.dataset.originalUsd = match.original;
+    // Page stylesheets that restyle every span must not reshape the price.
+    span.style.cssText = 'all:unset!important;display:inline!important;white-space:nowrap!important;';
+    rendered.set(span, {match});
+    return render(span, rate, settings) ? span : null;
   }
-  function collect(root) {
-    if (!root.isConnected || own(root)) return [];
-    // A late insertion or text update may start inside a split price.
-    const visual = (root.nodeType === 1 ? root : root.parentElement)?.closest(priceVisual);
-    if (visual) return [visual];
-    if (root.nodeType === 3) return [root];
-    if (![1, 9, 11].includes(root.nodeType)) return [];
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-      acceptNode(node) {
-        if (node.parentElement?.closest(priceVisual)) return NodeFilter.FILTER_REJECT;
-        if (node.nodeType === 1) {
-          if (node.matches(unsafe + ',' + marker)) return NodeFilter.FILTER_REJECT;
-          return node.matches(priceVisual) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+
+  // plan.parts: [{node, ranges: [{start, end, match?}]}], ranges in order and not overlapping.
+  function apply(plan, rate, settings) {
+    if (plan.parts.some(({node}) => !node.parentNode || owners.has(node))) return false;
+    // Build everything before touching the page.
+    const changes = [];
+    for (const {node, ranges} of plan.parts) {
+      const original = node.data;
+      const added = [];
+      for (let i = 0; i < ranges.length; i++) {
+        if (ranges[i].match) {
+          const span = createSpan(ranges[i].match, rate, settings);
+          if (!span) return false;
+          added.push(span);
         }
-        return NodeFilter.FILTER_ACCEPT;
+        const between = original.slice(ranges[i].end, ranges[i + 1]?.start ?? original.length);
+        if (between) added.push(document.createTextNode(between));
       }
-    });
-    if (root.nodeType === 1 && root.matches(unsafe)) return [];
-    const nodes = [];
-    while (walker.nextNode()) nodes.push(walker.currentNode);
-    return nodes;
+      changes.push({node, original, kept: original.slice(0, ranges[0].start), added});
+    }
+    const record = {parts: [], spans: [], extras: []};
+    for (const {node, original, kept, added} of changes) {
+      const parent = node.parentNode;
+      node.data = kept;
+      node.after(...added);
+      record.parts.push({node, parent, original, kept, rewritten: false});
+      owners.set(node, record);
+      for (const child of added) {
+        if (child.nodeType === 1) record.spans.push({node: child, parent});
+        else record.extras.push({node: child, parent, data: child.data});
+        owners.set(child, record);
+      }
+    }
+    records.add(record);
+    return true;
+  }
+
+  // The record that a node belongs to: one of its own text nodes, or anything inside one of its spans.
+  const ownerOf = node => owners.get(node) ||
+    (node.parentElement?.dataset.solified === 'true' ? owners.get(node.parentElement) : undefined);
+  // The page wrote to a text node SOLify had trimmed. Its new value wins.
+  function touch(node) {
+    const part = owners.get(node)?.parts.find(item => item.node === node);
+    if (part) part.rewritten = true;
+  }
+  // Every record that has a node inside this subtree.
+  function within(root) {
+    const found = new Set();
+    if (!records.size) return found;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    for (let node = root; node; node = walker.nextNode()) {
+      const record = owners.get(node);
+      if (record) found.add(record);
+    }
+    return found;
+  }
+  const inPlace = ({node, parent}) => node.parentNode === parent && node.isConnected;
+  const intact = record => record.parts.every(inPlace) && record.spans.every(inPlace) && record.extras.every(inPlace);
+
+  // Puts one record's original text back and returns the parents worth scanning again.
+  // Anything the page has since rewritten is left as the page wrote it.
+  function release(record) {
+    if (!records.delete(record)) return [];
+    // A site that wrote into our span has supplied its own replacement for that price.
+    const replaced = record.spans.some(({node}) => node.textContent !== rendered.get(node).text);
+    for (const {node: span} of record.spans) {
+      owners.delete(span);
+      const data = rendered.get(span);
+      if (span.textContent !== data.text) {
+        for (const img of span.querySelectorAll('img')) img.remove();
+        span.replaceWith(...span.childNodes);
+      } else if (replaced) span.replaceWith(data.match.original);
+      else span.remove();
+    }
+    for (const {node, data} of record.extras) {
+      owners.delete(node);
+      if (!replaced && node.data === data) node.remove();
+    }
+    for (const part of record.parts) {
+      owners.delete(part.node);
+      if (!replaced && !part.rewritten && part.node.data === part.kept) part.node.data = part.original;
+    }
+    return record.parts.map(part => part.parent);
   }
   function restore() {
-    for (const [span, record] of records) {
-      if (span.isConnected) {
-        // Do not overwrite a site's newer update with our older USD snapshot.
-        if (span.textContent === record.rendered) span.replaceWith(...(record.nodes || [document.createTextNode(record.original)]));
-        else span.replaceWith(...span.childNodes);
-      }
-    }
-    records.clear();
+    for (const record of records) release(record);
   }
   function rerender(rate, settings) {
-    for (const [span, record] of records) {
-      if (!span.isConnected) records.delete(span);
-      else if (span.textContent === record.rendered) render(span, record, rate, settings);
-    }
-  }
-  function releaseChanged(span) {
-    const record = records.get(span);
-    if (!record || span.textContent === record.rendered) return null;
-    records.delete(span);
-    const parent = span.parentElement;
-    // Keep only the site's updated content; discard our decorative logo.
-    for (const img of span.querySelectorAll('img')) img.remove();
-    span.replaceWith(...span.childNodes);
-    return parent;
-  }
-  function restoreUnsafe(root) {
-    if (root.nodeType !== 1) return;
-    for (const span of root.querySelectorAll(marker)) {
-      const record = records.get(span);
-      if (record && (span.closest(unsafe) || span.isContentEditable)) {
-        records.delete(span);
-        if (span.textContent === record.rendered) span.replaceWith(...(record.nodes || [document.createTextNode(record.original)]));
-        else span.replaceWith(...span.childNodes);
+    for (const record of records) {
+      for (const {node} of record.spans) {
+        if (node.textContent === rendered.get(node).text) render(node, rate, settings);
       }
     }
   }
-  function forgetRemoved(root) {
-    if (root.isConnected || root.nodeType !== 1) return;
-    records.delete(root);
-    for (const span of root.querySelectorAll(marker)) records.delete(span);
+  // Undo conversions that have since become off limits, for example because a region turned editable.
+  function restoreUnsafe(root) {
+    if (!records.size || root.nodeType !== 1) return;
+    for (const span of (root.closest('form') || root).querySelectorAll(SolifyScanner.MARKER)) {
+      const record = owners.get(span);
+      if (record && record.parts.some(part => SolifyScanner.blocked(part.node))) release(record);
+    }
   }
-  globalThis.SolifyConverter = {process, collect, restore, rerender, own, releaseChanged, forgetRemoved, restoreUnsafe};
+  // Scripts that clone or re-serialize markup (carousels do) copy our spans without their records.
+  // The copy remembers its original text, so put that back and let it be scanned like any other.
+  function adopt(span) {
+    if (owners.has(span)) return null;
+    const original = span.dataset.originalUsd || '';
+    const [match] = SolifyDetector.detect(original);
+    const parent = span.parentNode;
+    if (!parent || match?.original !== original) return null;
+    span.replaceWith(original);
+    return parent;
+  }
+
+  globalThis.SolifyConverter = {apply, ownerOf, touch, within, intact, release, restore, rerender, restoreUnsafe, adopt};
 })();

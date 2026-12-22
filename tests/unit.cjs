@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 require('../content/detector.js');
 require('../utils/formatting.js');
 require('../utils/settings.js');
+require('../utils/sites.js');
 const {detect} = globalThis.SolifyDetector;
 const {convert, format} = globalThis.SolifyFormatting;
 test('common notations and grouping', () => {
@@ -34,16 +35,16 @@ test('precision, invalid rates, tiny positive values', () => {
   assert.equal(format(0), '0.000000');
 });
 test('protected subdomains and validated preferences', () => {
-  assert.equal(SolifySettings.isProtected('secure.chase.com'), true);
-  assert.equal(SolifySettings.isProtected('notchase.com'), false);
-  assert.equal(SolifySettings.isProtected('chase.com.evil.test'), false);
+  assert.equal(SolifySites.isProtected('secure.chase.com'), true);
+  assert.equal(SolifySites.isProtected('notchase.com'), false);
+  assert.equal(SolifySites.isProtected('chase.com.evil.test'), false);
   assert.equal(SolifySettings.normalize({precisionMode:'wrong'}).precisionMode, 'normal');
 });
 test('demo site engine copies match the extension source', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const root = path.resolve(__dirname, '..');
-  for (const [copy, source] of [['detector.js', 'content/detector.js'], ['formatting.js', 'utils/formatting.js'], ['converter.js', 'content/converter.js']]) {
+  for (const [copy, source] of [['detector.js', 'content/detector.js'], ['formatting.js', 'utils/formatting.js'], ['converter.js', 'content/converter.js'], ['scanner.js', 'content/scanner.js'], ['observer.js', 'content/observer.js']]) {
     assert.equal(fs.readFileSync(path.join(root, 'demo-site/engine', copy), 'utf8'), fs.readFileSync(path.join(root, source), 'utf8'),
       `demo-site/engine/${copy} is stale. Copy ${source} over it.`);
   }

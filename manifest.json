@@ -32,9 +32,12 @@
       ],
       "js": [
         "utils/settings.js",
-        "content/detector.js",
+        "utils/sites.js",
         "utils/formatting.js",
+        "content/detector.js",
+        "content/scanner.js",
         "content/converter.js",
+        "content/observer.js",
         "content/content.js"
       ],
       "run_at": "document_idle"

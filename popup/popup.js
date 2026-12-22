@@ -14,7 +14,7 @@
     $('precision').value = settings.precisionMode;
     $('hover').checked = settings.showOriginalOnHover;
     $('conversion-note').textContent = settings.enabled ? 'SOLify the web.' : 'The world is back in dollars.';
-    const protectedSite = SolifySettings.isProtected(host);
+    const protectedSite = SolifySites.isProtected(host);
     $('site').textContent = host || 'No website open';
     $('site-enabled').checked = Boolean(host) && !protectedSite && !settings.disabledDomains.includes(host);
     $('site-enabled').disabled = !host || protectedSite;

@@ -1,16 +1,19 @@
 // SOLify demo site.
-// detector.js, formatting.js and converter.js are copies of the extension's own files.
+// Everything in engine/ is a copy of the extension's own files.
 // This script stands in for content.js, popup.js and the service worker.
 (() => {
   const $ = id => document.getElementById(id);
   const {detect} = SolifyDetector;
-  const {convert} = SolifyFormatting;
-  const engine = SolifyConverter;
+  const {convert, label} = SolifyFormatting;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ------------------------------------------------------------------ mock websites
   const amazonPrice = (whole, fraction) =>
     `<span class="a-price"><span class="a-offscreen">$${whole}.${fraction}</span><span aria-hidden="true"><span class="a-price-symbol">$</span><span class="a-price-whole">${whole}<span class="a-price-decimal">.</span></span><span class="a-price-fraction">${fraction}</span></span></span>`;
+
+  // A price built from separate elements with superscript cents, as many stores do.
+  const splitPrice = (whole, cents) =>
+    `<span class="m-split"><span class="m-currency">$</span><span>${whole}</span><sup class="m-cents">${cents}</sup></span>`;
 
   const SITES = {
     shop: {
@@ -32,7 +35,7 @@
             <article class="m-card">
               <div class="m-img m-img-b" aria-hidden="true"></div>
               <h4>Oak standing desk</h4>
-              <p class="m-price">Was <s>$549.00</s>, now <b>$299.00</b></p>
+              <p class="m-price">Was <s>$549.00</s>, now <b>${splitPrice('299', '00')}</b></p>
               <small class="m-sub">Members save another $20</small>
               <a class="m-cart-btn" href="#demo">Add to cart</a>
             </article>
@@ -66,6 +69,7 @@
           <p>Abroad, the same plan costs CA$13.49 in Canada and €9.29 in Europe. SOLify only reads US dollars, so those amounts stay as they are.</p>
           <p class="m-live" data-changing>Live: SOLify app revenue is $4,800 today.</p>
           <div class="m-dyn" data-dyn></div>
+          <p>Seed investors expected a $2.5M round, and resellers already list invites at $20–$40.</p>
           <p>Developers can read the price the usual way:</p>
           <pre class="m-code"><code>const price = "$9.99"; // code is never touched</code></pre>
           <p class="m-small">Rounding error of the year: $0.000001. SOLify shows it as less than the smallest amount it can display, rather than zero.</p>
@@ -108,83 +112,22 @@
   const money = usd => usd.toLocaleString('en-US', {style: 'currency', currency: 'USD'});
   function notice(id, text) { $(id).textContent = text || ''; $(id).hidden = !text; }
 
-  // ------------------------------------------------------------------ page driver (a simplified content.js)
+  // ------------------------------------------------------------------ page driver (the extension's own observer)
   const viewport = $('viewport');
-  const observer = new MutationObserver(ingest);
-  const roots = new Set();
-  const changed = new Set();
-  const removed = new Set();
-  let running = false;
-  let flushTimer = null;
-
-  function observe() {
-    if (running) observer.observe(viewport, {subtree: true, childList: true, characterData: true});
-  }
-  function ingest(mutations) {
-    for (const mutation of mutations) {
-      const owner = engine.own(mutation.target);
-      if (owner) changed.add(owner);
-      else if (mutation.type === 'characterData') roots.add(mutation.target);
-      else for (const node of mutation.addedNodes) roots.add(node);
-      for (const node of mutation.removedNodes) removed.add(node);
-    }
-    if (running && !flushTimer) flushTimer = setTimeout(flush, 32);
-  }
-  function flush() {
-    clearTimeout(flushTimer);
-    flushTimer = null;
-    if (!running) return;
-    const pending = observer.takeRecords();
-    observer.disconnect();
-    if (pending.length) ingest(pending);
-    try {
-      for (const span of changed) {
-        const parent = engine.releaseChanged(span);
-        if (parent) roots.add(parent);
-      }
-      changed.clear();
-      for (const node of removed) engine.forgetRemoved(node);
-      removed.clear();
-      const candidates = [...roots].filter(node => node.isConnected);
-      roots.clear();
-      for (const root of candidates) {
-        for (const node of engine.collect(root)) engine.process(node, state.rate.usd, settings());
-      }
-    } finally {
-      observe();
-    }
-    paintPin();
-  }
-  function start() {
-    running = true;
-    roots.add(viewport);
-    flush();
-  }
-  function stop() {
-    running = false;
-    observer.disconnect();
-    clearTimeout(flushTimer);
-    flushTimer = null;
-    roots.clear(); changed.clear(); removed.clear();
-    engine.restore();
-    paintPin();
-  }
+  const page = SolifyPage.create({root: viewport, rate: () => state.rate.usd, settings});
   // Re-evaluate the page after any setting or rate change.
   function apply() {
-    if (!allowed()) { if (running) stop(); }
-    else if (running) {
-      ingest(observer.takeRecords());
-      observer.disconnect();
-      engine.rerender(state.rate.usd, settings());
-      observe();
-    } else start();
+    if (!allowed()) page.stop();
+    else if (page.running) page.rerender();
+    else page.start();
+    paintPin();
     paintPopup();
     renderHero();
     renderPlayground();
   }
 
   function loadSite(key) {
-    stop();
+    page.stop();
     state.site = key;
     state.paused = false; // Switching tabs works like a reload.
     state.addIndex = 0; state.changeIndex = 0;
@@ -198,8 +141,8 @@
   }
 
   function paintPin() {
-    $('ext-pin').classList.toggle('on', running);
-    $('ext-pin').title = running ? 'SOLify is converting this page' : 'SOLify is not converting this page';
+    $('ext-pin').classList.toggle('on', page.running);
+    $('ext-pin').title = page.running ? 'SOLify is converting this page' : 'SOLify is not converting this page';
   }
 
   // ------------------------------------------------------------------ popup
@@ -324,9 +267,8 @@
   $('refresh').addEventListener('click', () => loadRate(true));
 
   // ------------------------------------------------------------------ text rendering shared by hero + playground
-  function solLabel(usd) {
-    const amount = state.rate ? convert(usd, state.rate.usd, state.precisionMode) : null;
-    return amount === null ? null : amount + suffix();
+  function solLabel(match) {
+    return state.rate ? label(match, state.rate.usd, settings()) : null;
   }
   function renderText(target, text, asSol) {
     target.replaceChildren();
@@ -334,12 +276,12 @@
     const matches = detect(text);
     for (const match of matches) {
       target.append(text.slice(cursor, match.start));
-      const label = asSol ? solLabel(match.usd) : null;
+      const sol = asSol ? solLabel(match) : null;
       const mark = document.createElement('mark');
-      if (label) {
+      if (sol) {
         mark.className = 'amt sol';
         if (state.displayStyle === 'logo') mark.append(logo(16));
-        mark.append(label);
+        mark.append(sol);
         mark.title = `Original: ${match.original}${match.original.includes('USD') ? '' : ' USD'}`;
       } else {
         mark.className = 'amt usd';
@@ -397,8 +339,9 @@
     for (const match of matches) {
       const row = body.insertRow();
       row.insertCell().textContent = match.original;
-      row.insertCell().textContent = match.usd.toLocaleString('en-US', {maximumFractionDigits: 6});
-      row.insertCell().textContent = solLabel(match.usd) ?? '—';
+      const plain = value => value.toLocaleString('en-US', {maximumFractionDigits: 6});
+      row.insertCell().textContent = match.high === undefined ? plain(match.usd) : `${plain(match.usd)}–${plain(match.high)}`;
+      row.insertCell().textContent = solLabel(match) ?? '—';
     }
   }
   playInput.addEventListener('input', renderPlayground);

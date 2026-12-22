@@ -387,3 +387,6 @@ textarea:focus { outline: none; border-color: #6d55a8; box-shadow: 0 0 0 3px rgb
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* A store-style price assembled from several elements. */
+.m-split .m-currency,.m-split .m-cents { font-size:.65em; vertical-align:super; }
