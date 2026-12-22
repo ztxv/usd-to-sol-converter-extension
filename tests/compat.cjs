@@ -91,6 +91,7 @@ const splits = {
   'framework text nodes': ['<p id="x"></p><script>x.append("$", "49.99")</script>', '0.4999 SOL'],
   'framework text nodes with surrounding copy': ['<p id="x"></p><script>x.append("Only $", "1,299", " today")</script>', 'Only 12.990 SOL today'],
   'server-rendered comment separators': ['<p>$<!-- -->49.99</p>', '0.4999 SOL'],
+  'a range, then a price with its code': ['<span>$10-$20 </span><span>49.99 USD</span>', '0.1000 SOL-0.2000 SOL 0.4999 SOL'],
   'footnote marker stays a footnote': ['<p><span>$499</span><sup>1</sup></p>', '4.990 SOL1'],
   'label and price in separate spans with a gap': ['<span>Model 15</span><span style="margin-left:12px">$799</span>', 'Model 157.990 SOL']
 };
@@ -293,6 +294,44 @@ test('display and precision changes apply to split prices', async () => {
   await until(() => text('#t'), String(19.99 / 100) + ' SOL');
   assert.equal(await page.locator('#t img').count(), 1);
 });
+
+// ---------------------------------------------------------------- changes after conversion
+// Each case converts, lets the page change around the price, then restores.
+const later = {
+  'the page moves a converted text node elsewhere': [
+    '<p id="a"></p><p> then </p><p id="b"></p><script>a.append("$10")</script>', '0.1000 SOL then',
+    'b.append(a.firstChild)', ' then 0.1000 SOL', ' then $10'],
+  'the page reorders its own text nodes': [
+    '<p id="a"></p><script>a.append("$10", " and more")</script>', '0.1000 SOL and more',
+    'a.append(a.firstChild)', ' and more0.1000 SOL', ' and more$10'],
+  'a currency code arrives after the price': [
+    '<p id="a"><span>$10</span></p>', '0.1000 SOL',
+    'a.insertAdjacentHTML("beforeend", " <span>CAD</span>")', '$10 CAD', '$10 CAD'],
+  'a country code arrives before the price': [
+    '<p id="a"><span>$10</span></p>', '0.1000 SOL',
+    'a.prepend("CA ")', 'CA $10', 'CA $10'],
+  '"USD" arrives before the price': [
+    '<p id="a"><span>$10</span></p>', '0.1000 SOL',
+    'a.prepend("USD ")', '0.1000 SOL', 'USD $10'],
+  'removing what stood between the price and more digits': [
+    '<p id="a"><b>$10</b><i> or </i><b>19</b></p>', '0.1000 SOL or 19',
+    'a.querySelector("i").remove()', '$1019', '$1019'],
+  '"USD" and a count appear after a converted price': [
+    '<p id="a"><span>$5</span></p>', '0.05000 SOL',
+    'a.insertAdjacentHTML("beforeend", " <span>USD</span> <span>3</span> left")', '0.05000 SOL USD 3 left', '$5 USD 3 left']
+};
+for (const [name, [html, first, change, then, restored]] of Object.entries(later)) {
+  test(`after conversion: ${name}`, async () => {
+    await load(html);
+    await until(() => text('#t'), flat(first));
+    await page.evaluate(change);
+    await page.waitForTimeout(150);
+    await until(() => text('#t'), flat(then));
+    await off();
+    await until(() => text('#t'), flat(restored), 'restored text');
+    assert.equal(await page.locator('#t [data-solified]').count(), 0);
+  });
+}
 
 // ---------------------------------------------------------------- page-level protections
 test('pages in another dollar currency convert only explicit USD', async () => {

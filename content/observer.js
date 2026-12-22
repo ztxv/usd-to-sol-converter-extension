@@ -1,6 +1,7 @@
 // Keeps a page converted: the first scan, then only what changes afterwards. No polling.
 (() => {
   const scanner = globalThis.SolifyScanner;
+  const {marker} = globalThis.SolifyDetector;
   const converter = globalThis.SolifyConverter;
   const WATCH = {
     subtree: true, childList: true, characterData: true,
@@ -8,6 +9,8 @@
   };
   const BATCH = 100; // text nodes read together before any is written
   const BUDGET = 12; // milliseconds of work before yielding to the page
+  const LATE_AFTER = /^(?:[.,]?\d|(?:bn|[KkMBT])(?![A-Za-z]))|^\s*(?:\d{2}\s*$|\(?(?:CAD|AUD|NZD|HKD|SGD|MXN)(?![A-Za-z]))/;
+  const LATE_BEFORE = /(?:(?:^|[^A-Za-z])(?:USD|US|CAD|AUD|NZD|HKD|SGD|CA|AU|NZ|HK|MX|C|A|R|NT)|\d[.,]?)\s*$/;
 
   // root: what to convert. rate(), settings(), options() and allowed() are read when needed.
   function create({root, rate, settings, options = () => ({}), allowed = () => true}) {
@@ -18,6 +21,7 @@
     const roots = new Set();
     const changed = new Set();
     const removed = new Set();
+    const edited = new Set(); // where something changed, to re-check the prices on either side
     const shadows = new Set();
     const mutations = new MutationObserver(list => { ingest(list); schedule(); });
     // Prices inside closed menus, tabs and dialogs are converted when they come on screen.
@@ -44,30 +48,78 @@
       }
       return scope;
     }
-    // Digits added right after a converted price (late cents) mean that conversion was premature.
+    // The converted price, if any, whose text sits directly before or after node.
+    function recordBeside(node, side) {
+      // Comments, empty text and undisplayed elements take no room between the two.
+      const blank = item => item && !converter.ownerOf(item) && (item.nodeType === 8 ||
+        (item.nodeType === 3 ? !item.data.trim() : item.nodeType === 1 && getComputedStyle(item).display === 'none'));
+      const skip = item => { while (blank(item)) item = item[side]; return item; };
+      for (let current = node, level = 0; current && current !== root && level < 3; level++, current = current.parentElement) {
+        let near = skip(current[side]);
+        if (!near) continue;
+        while (!converter.ownerOf(near) && near.firstChild) {
+          near = skip(side === 'previousSibling' ? near.lastChild : near.firstChild);
+          if (!near) return undefined;
+        }
+        return converter.ownerOf(near);
+      }
+      return undefined;
+    }
+    // Text that arrives beside a converted price can change what it was: late cents or "M" or "CAD"
+    // after it, a currency name or more digits before it. Undo, and let the next scan read it whole.
     function checkBeside(node) {
-      if (!/^\s*(?:[.,]?\d|[KkMBT](?![A-Za-z]))/.test(node.textContent)) return;
-      let previous = node.previousSibling;
-      while (previous?.nodeType === 3 && !previous.data) previous = previous.previousSibling;
-      if (previous) for (const record of converter.within(previous)) changed.add(record);
+      const text = node.textContent;
+      if (LATE_AFTER.test(text.slice(0, 12))) {
+        const record = recordBeside(node, 'previousSibling');
+        if (record) changed.add(record);
+      }
+      if (LATE_BEFORE.test(text.slice(-12))) {
+        const record = recordBeside(node, 'nextSibling');
+        if (record) changed.add(record);
+      }
+    }
+    // A change can give the text beside it a new meaning: a waiting "$" gets its number, or digits
+    // that ran into a price go away.
+    function recheckNeighbors() {
+      for (const node of edited) {
+        if (!node.isConnected) continue;
+        if (node.nodeType === 3 && marker.test(node.data)) queue.add(node);
+        for (const side of ['previousSibling', 'nextSibling']) {
+          const near = scanner.neighbor(node, side)?.node;
+          if (near && marker.test(near.data)) queue.add(near);
+        }
+      }
+      edited.clear();
     }
     function ingest(list) {
-      for (const {type, target, addedNodes, removedNodes} of list) {
+      for (const {type, target, addedNodes, removedNodes, previousSibling, nextSibling} of list) {
         if (type === 'attributes') { roots.add(target); continue; }
         const owner = converter.ownerOf(target);
         if (owner) changed.add(owner);
         if (type === 'characterData') {
           if (owner) converter.touch(target);
-          // Text that ticks many times between scans only needs to be widened once.
-          else if (!roots.has(target.parentNode)) roots.add(widen(target));
+          else {
+            // Text that ticks many times between scans only needs to be widened once.
+            if (!roots.has(target.parentNode)) roots.add(widen(target));
+            checkBeside(target);
+            edited.add(target);
+          }
           continue;
         }
         for (const node of addedNodes) {
           if (converter.ownerOf(node)) continue;
           roots.add(widen(node));
           checkBeside(node);
+          edited.add(node);
         }
         for (const node of removedNodes) removed.add(node);
+        if (removedNodes.length && !owner) {
+          edited.add(previousSibling || nextSibling || target);
+          // What the removal brought together.
+          for (const near of [previousSibling, nextSibling]) {
+            if (near && near.nodeType !== 8 && !converter.ownerOf(near)) checkBeside(near);
+          }
+        }
       }
     }
     function schedule(delay = 32) {
@@ -149,12 +201,13 @@
           converter.restoreUnsafe(node);
           if (!ancestor) scan(node);
         }
+        recheckNeighbors();
         const deadline = performance.now() + BUDGET;
         while (queue.size && performance.now() < deadline) convertBatch();
       } finally {
         // Everything recorded since takeRecords() above is SOLify's own work.
         mutations.takeRecords();
-        if (queue.size || roots.size) schedule(queue.size ? 0 : 32);
+        if (queue.size || roots.size || edited.size) schedule(queue.size ? 0 : 32);
       }
     }
     function start() {
@@ -190,6 +243,7 @@
       queue = new Set();
       history = new WeakMap();
       roots.clear();
+      edited.clear();
       shadows.clear();
     }
     return {start, stop, rerender, get running() { return running; }};

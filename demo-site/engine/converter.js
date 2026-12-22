@@ -69,7 +69,7 @@
       const parent = node.parentNode;
       node.data = kept;
       node.after(...added);
-      record.parts.push({node, parent, original, kept, rewritten: false});
+      record.parts.push({node, parent, original, kept, added, rewritten: false});
       owners.set(node, record);
       for (const child of added) {
         if (child.nodeType === 1) record.spans.push({node: child, parent});
@@ -101,7 +101,10 @@
     return found;
   }
   const inPlace = ({node, parent}) => node.parentNode === parent && node.isConnected;
-  const intact = record => record.parts.every(inPlace) && record.spans.every(inPlace) && record.extras.every(inPlace);
+  // Also still in one run: a page that reorders its own text nodes would leave our span behind.
+  const together = ({node, added}) => added.every((child, i) => child.previousSibling === (i ? added[i - 1] : node));
+  const intact = record => record.parts.every(part => inPlace(part) && together(part)) &&
+    record.spans.every(inPlace) && record.extras.every(inPlace);
 
   // Puts one record's original text back and returns the parents worth scanning again.
   // Anything the page has since rewritten is left as the page wrote it.
@@ -126,7 +129,8 @@
       owners.delete(part.node);
       if (!replaced && !part.rewritten && part.node.data === part.kept) part.node.data = part.original;
     }
-    return record.parts.map(part => part.parent);
+    // Where the text was, and where the page has moved it to.
+    return record.parts.flatMap(({node, parent}) => node.parentNode && node.parentNode !== parent ? [parent, node.parentNode] : [parent]);
   }
   function restore() {
     for (const record of records) release(record);

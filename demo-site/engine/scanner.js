@@ -152,8 +152,12 @@
     const text = next.node.data;
     const dollar = match.original.startsWith('$');
     if (side === 'previousSibling') {
-      const pattern = dollar ? /(?:^|[^A-Za-z])(?:CAD|AUD|NZD|HKD|SGD|CA|AU|NZ|HK|MX|C|A|R|NT)\s*$/ : /\d[.,]?\s*$/;
-      return pattern.test(text) && placement(next.node, node) !== 'apart';
+      // Digits before "299 USD" may be the rest of the number. Before "US$299" they can't be.
+      const pattern = dollar ? /(?:^|[^A-Za-z])(?:CAD|AUD|NZD|HKD|SGD|CA|AU|NZ|HK|MX|C|A|R|NT)\s*$/
+        : /^\d/.test(match.original) ? /\d[.,]?\s*$/ : null;
+      if (!pattern?.test(text) || placement(next.node, node) === 'apart') return false;
+      // Digits that already end a price of their own are spoken for, except before a thousands group.
+      return dollar || /^\d{3}(?!\d)/.test(match.original) || detect(text).at(-1)?.end !== text.trimEnd().length;
     }
     if (dollar && /^\s*\(?(?:CAD|AUD|NZD|HKD|SGD|MXN)(?![A-Za-z])/.test(text)) return placement(node, next.node) !== 'apart';
     const twoDigits = /^\s*\d{2}\s*$/.test(text);
@@ -184,7 +188,11 @@
           const style = getComputedStyle(child);
           if (style.display === 'none' || clipped(child)) continue;
           // Links, images, line breaks and controls end a price.
-          if (!PASSIVE.has(child.localName) || child.matches(`${UNSAFE},${MARKER}`)) { pieces.push({wall: true}); continue; }
+          if (!PASSIVE.has(child.localName) || child.matches(`${UNSAFE},${MARKER}`)) {
+            // Remember a converted price that didn't include its currency code.
+            pieces.push({wall: true, priced: child.matches(MARKER) && !/usd/i.test(child.dataset.originalUsd)});
+            continue;
+          }
           if (++elements > LIMIT.elements) return false;
           if (!visit(child, struck || style.textDecorationLine.includes('line-through'))) return false;
         }
@@ -192,6 +200,14 @@
       return true;
     };
     return visit(container, false) ? pieces : null;
+  }
+
+  // "USD" straight after a converted price is that price's currency, not the start of the next one.
+  function claimed(pieces, {piece, offset}) {
+    if (piece.node.data.slice(0, offset).trim()) return false;
+    let index = piece.index - 1;
+    while (index >= 0 && pieces[index].node && !pieces[index].node.data.trim()) index--;
+    return Boolean(pieces[index]?.priced);
   }
 
   // Joins the pieces into the string a person would read, remembering where each character came from.
@@ -268,6 +284,7 @@
         while (!map[last]) last--;
         const from = map[first], to = map[last];
         if (from.piece === to.piece || origin < from.piece.index || origin > to.piece.index) continue;
+        if (/^usd/i.test(match.original) && claimed(pieces, from)) continue;
         const span = pieces.slice(from.piece.index, to.piece.index + 1);
         if (span.some(piece => blocked(piece.node, forms) || !ariaAllowed(piece.node))) continue;
         // The number may carry on past this container.
@@ -356,5 +373,5 @@
     return found;
   }
 
-  globalThis.SolifyScanner = {MARKER, collect, plan, blocked};
+  globalThis.SolifyScanner = {MARKER, collect, plan, blocked, neighbor};
 })();
