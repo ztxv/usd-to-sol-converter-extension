@@ -91,6 +91,17 @@ test('other dollar currencies are never read as US dollars', () => {
   // A second amount that merely starts with a currency code doesn't disqualify the first.
   expect([['$100 (CAD 135)', [100]], ['US$5 or CAD 7', [5]], ['only in CA, $5 extra', [5]]]);
 });
+test('both ends of a range are read the same way', () => {
+  // One end in another currency, or unreadable, says the other can't be trusted either.
+  expect([
+    ['CA$10-$20', []], ['CAD $10-$20', []], ['A$10 – $20', []], ['$10-$20 CAD', []], ['$10 - $20 CAD', []],
+    ['$10–$20 pesos', []], ['$10-$20m', []], ['$5 to $10 CAD', []], ['$10-$20 million CAD', []],
+    ['$10 million to $20 million CAD', []], ['$1,23-$5', []], ['$10-$20m and $5', [5]]
+  ]);
+  // An exchange rate is not a range.
+  expect([['$74 to CA$100', [74]], ['$100 to CAD 135', [100]], ['CA$100 to $74', [74]], ['CA$5 and $7', [7]],
+    ['$10-$20 million', [10, 20]], ['$5 to $10', [5, 10]]]);
+});
 test('tickers, code, math and malformed numbers', () => {
   expect([
     ['$SOL $BTC $ETH', []], ['buy 1 $SOL', []], ['$5 SOL', []], ['$100 USDC', []], ['100 USDC', []], ['BUSD 5', []],

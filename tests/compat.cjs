@@ -335,8 +335,8 @@ const later = {
   'the amount arrives after "now $" in a text already holding a price': [
     '<p id="a"></p><script>a.append("Was $80, now $")</script>', 'Was 0.8000 SOL, now $',
     'a.append("49")', 'Was 0.8000 SOL, now 0.4900 SOL', 'Was $80, now $49'],
-  'a second price is freed when the currency code before it goes': [
-    '<p id="a"><span>CAD</span><span>$10-$20</span></p>', 'CAD$10-0.2000 SOL',
+  'a range in another currency is freed when the code before it goes': [
+    '<p id="a"><span>CAD</span><span>$10-$20</span></p>', 'CAD$10-$20',
     'a.firstChild.firstChild.data = "Now "', 'Now 0.1000 SOL-0.2000 SOL', 'Now $10-$20'],
   'the page puts something inside a split price': [
     '<p id="a"><span>$</span><span>1,299</span></p>', '12.990 SOL',
@@ -519,9 +519,10 @@ test('moving the wrapper around half of a price gives both halves their text bac
   await until(() => text('#x'), 'USD');
   assert.equal(await text('#away'), '19.99');
 });
-test('the rest of a range is converted once the currency name after it goes', async () => {
+test('a range in another currency is converted once the currency name goes', async () => {
   await load('<p id="x">$10-$20<span id="code"> CAD</span></p><div id="ready">$1</div>');
-  await until(() => text('#x'), '0.1000 SOL-$20 CAD');
+  await page.waitForTimeout(150);
+  assert.equal(await text('#x'), '$10-$20 CAD', 'neither end is US dollars');
   await page.evaluate(() => code.remove());
   await until(() => text('#x'), '0.1000 SOL-0.2000 SOL');
 });
@@ -535,6 +536,13 @@ test('a currency word moved away from its number takes its text with it', async 
   await until(() => text('#x'), '0.1999 SOL and more');
   await page.evaluate(() => x.append(code));
   await until(() => text('#x'), '19.99 and more USD');
+});
+
+test('a range is left whole when a neighbouring element changes one end of it', async () => {
+  await load('<p id="a">$10-$20<span> CAD</span></p><p id="b"><span>CA </span>$10-$20</p><p id="c">$10-$19<sup>99</sup></p><div id="ready">$1</div>');
+  await until(() => text('#c'), '0.1000 SOL-0.1999 SOL');
+  assert.equal(await text('#a'), '$10-$20 CAD');
+  assert.equal(await text('#b'), 'CA $10-$20');
 });
 
 // Runs on its own browser: reloading the extension would break the shared one.

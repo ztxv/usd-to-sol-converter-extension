@@ -329,15 +329,21 @@
     let matches = detect(data, options);
     // A match at the edge of its node may be only part of the price the page shows.
     let partial = false;
+    // The other end of a range whose first or last amount turns out to be part of something else.
+    const spare = [];
+    const joined = (low, high) => low && high && /^\s*[-–—]\s*$/.test(data.slice(low.end, high.start));
     const tail = matches[matches.length - 1];
     if (tail && !/usd$/i.test(tail.original) && /^[.,]?\s*$/.test(data.slice(tail.end)) && continues(node, 'nextSibling', tail)) {
       matches = matches.slice(0, -1);
       partial = true;
+      const low = matches[matches.length - 1];
+      if (joined(low, tail)) spare.push(low);
     }
     const head = matches[0];
     if (head && !data.slice(0, head.start).trim() && continues(node, 'previousSibling', head)) {
       matches = matches.slice(1);
       partial = true;
+      if (joined(head, matches[0])) spare.push(matches[0]);
     }
     // "$" or "USD" with the number somewhere else.
     const dangling = /(?:\$|usd)\s*$/i.test(data) || /^\s*usd(?![a-z])/i.test(data);
@@ -357,6 +363,7 @@
         return split;
       }
     }
+    matches = matches.filter(match => !spare.includes(match));
     if (!matches.length || shown === 'spoken') return null;
     return {parts: [{node, ranges: matches.map(asRange)}]};
   }

@@ -9,6 +9,7 @@
 - `$49.99 CAD` and `CA $49.99` are no longer read as US dollars.
 - `$1 299` written with a no-break space is no longer converted as `$1`.
 - `$10-$20` converts both ends, not just one.
+- A range such as `CA$10-$20`, `$10-$20 CAD` or `$10-$20m` no longer has one end read as US dollars.
 - Prices behind an open dialog, on pages that mark themselves `aria-hidden` or `inert`, are converted.
 - A cached quote that had expired could stay in use. It is now replaced, or the page returns to USD.
 - A manual refresh during a routine price request is no longer lost, and a wrong system clock can no longer block retries for hours.

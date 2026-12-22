@@ -27,6 +27,11 @@
   // "million" stays in the page as written, but a currency named after it still counts.
   const scaleWord = /^\s*(?:thousand|million|billion|trillion)(?![A-Za-z])/i;
 
+  // "$10-$20", "$5 to $10": the far end must be readable too, or "CAD" or "m" after it is being ignored.
+  const toFarEnd = /^(?:\s*(?:thousand|million|billion|trillion))?\s*(?:[-–—]|to(?=\s))\s*(?=\$\.?\d)/i;
+  // "CA$10-$20": a dash straight after an amount that wasn't accepted.
+  const fromNearEnd = /\$\s?[\d.,]*\d(?:bn|[KkMBTmb])?\s*[-–—]\s*$/;
+
   const toNumber = (text, suffix) => Number(text.replaceAll(',', '')) * (scales[suffix] || 1);
   const valid = value => Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER;
 
@@ -77,7 +82,14 @@
       if (!valid(value)) continue;
       matches.push(top === undefined ? {start, end, usd: value, original: raw} : {start, end, usd: value, high: top, original: raw});
     }
-    return matches;
+    return matches.filter((match, i) => {
+      const far = toFarEnd.exec(text.slice(match.end, match.end + 32));
+      if (far && matches[i + 1]?.start !== match.end + far[0].length) return false;
+      const near = fromNearEnd.exec(text.slice(Math.max(0, match.start - 32), match.start));
+      if (!near) return true;
+      const previous = matches[i - 1];
+      return Boolean(previous) && /^\s*[-–—]\s*$/.test(text.slice(previous.end, match.start));
+    });
   }
   globalThis.SolifyDetector = {detect, marker};
 })();
