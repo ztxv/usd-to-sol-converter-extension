@@ -60,6 +60,7 @@ It's for fun and display only. There's no wallet, no account and no trading. You
 | `$150K` `$2.5M` `$1.2B` `$3bn` `$1T` | The suffix is part of the amount |
 | `$100 million`, `$1.2 billion`, `$5 thousand`, `$2 bn` | The word is part of the amount: `$2 billion` is converted as 2,000,000,000 |
 | `$10-$20 million`, `$5 to $10M` | Both ends are millions |
+| The `$2` in `$2 and $3 billion` or `$2 to 3 billion` | Left alone (may be billions too) |
 | `$19.99/month` `$49.99+` `From $9.99` | The amount is converted, the rest stays |
 | Split across elements: `$` + `19` + superscript `99` | Read as `$19.99` |
 | `CA$5` `A$5` `HK$5` `CAD 5` `$49 CAD` `$100 pesos` `$100 million CAD` `CA$10-$20` | Left alone (not US dollars) |

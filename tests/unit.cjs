@@ -107,7 +107,9 @@ test('a unit after a range covers both ends, unless the near figure is the large
     ['$2 billion', [2e9]], ['$2 bn', [2e9]], ['$5 thousand', [5000]], ['$36 Trillion', [36e12]], ['$2 million USD', [2e6]],
     ['2 million USD', [2e6]], ['$10-20 million', [[10e6, 20e6]]], ['$10-$20M', [10e6, 20e6]], ['$5 to $10 million', [5e6, 10e6]],
     ['between $5 and $10 million', [5e6, 10e6]], ['$100 to $1 million', [100, 1e6]], ['$2 and $1 million', [2, 1e6]],
-    ['$5 and $10 million', [5, 10e6]], ['$5 millionaire', [5]], ['$5 thousands', [5]], ['$5 m', [5]]
+    ['$5 and $10 million', [10e6]], ['$2 and $3 billion', [3e9]], ['$2 or $3 billion', [3e9]], ['$2 to 3 billion', []],
+    ['$2 – 3 billion', []], ['$5 to 10 million', []], ['$2, $3 and $4 billion', [4e9]], ['$2 billion to $3 billion', [2e9, 3e9]],
+    ['$500 and 2 million', [500]], ['$5 millionaire', [5]], ['$5 thousands', [5]], ['$5 m', [5]]
   ]);
 });
 test('large amounts are scaled', () => {

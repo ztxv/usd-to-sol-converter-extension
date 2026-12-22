@@ -25,7 +25,7 @@
 - Checkout and payment pages and card forms are left in USD, and the list of protected financial sites grew from 30 domains to about 110.
 - A bare `$` is left alone on pages that price in another dollar currency.
 - The popup says why a page isn't being converted.
-- Written-out units are part of the amount: `$2 billion` is converted as two billion dollars, not as `$2` with "billion" left after it.
+- Written-out units are part of the amount: `$2 billion` is converted as two billion dollars, not as `$2` with "billion" left after it. A figure that may share a later unit, as in `$2 and $3 billion`, is left in USD.
 
 ### Changed
 

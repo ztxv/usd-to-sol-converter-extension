@@ -41,6 +41,9 @@
   // "CA$10-$20": a dash straight after an amount that wasn't accepted.
   const fromNearEnd = /\$\s?[\d.,]*\d(?:(?:bn|[KkMBTmb])|\s*(?:thousand|million|billion|trillion))?\s*[-–—]\s*$/;
 
+  // "$2 to 3 billion", "$2 and $3 billion": a unit further along may cover this figure too.
+  const unitLater = /^(?:\s*(?:[-–—]|,(?:\s*(?:and|or)(?=\s))?|(?:to|and|or)(?=\s))\s*\$?(\d[\d,]*(?:\.\d+)?))+\s*(?:thousand|million|billion|trillion|bn|tn)(?![A-Za-z])/i;
+
   const toNumber = (text, suffix) => Number(text.replaceAll(',', '')) * scaleOf(suffix);
   const valid = value => Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER;
 
@@ -111,9 +114,17 @@
       const gap = text.slice(near.end, far.start);
       const linked = /^\s*(?:[-–—]|to(?=\s))\s*$/i.test(gap) ||
         (/^\s*and\s+$/i.test(gap) && /between\s*$/i.test(text.slice(Math.max(0, near.start - 10), near.start)));
-      if (linked && near.usd * scale < far.usd) near.usd *= scale;
+      if (linked && near.usd * scale < far.usd) {
+        near.usd *= scale;
+        units.set(near, scale);
+      }
     }
-    return complete;
+    // Where it isn't certain, the figure stays as written.
+    return complete.filter(match => {
+      if (units.get(match) !== 1 || match.high !== undefined) return true;
+      const later = unitLater.exec(text.slice(match.end, match.end + 64));
+      return !later || match.usd >= Number(later[1].replaceAll(',', ''));
+    });
   }
   globalThis.SolifyDetector = {detect, marker, unitAfter, endsInUnit};
 })();
