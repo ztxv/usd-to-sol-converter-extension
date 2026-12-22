@@ -10,6 +10,7 @@
   const BATCH = 100; // text nodes read together before any is written
   const BUDGET = 12; // milliseconds of work before yielding to the page
   const DANGLING = /(?:\$|usd)\s*$/i;
+  const JOINT = /^\s*[.,]\s*$/; // a decimal point or thousands comma in a node of its own
   const LATE_AMOUNT = /^(?:[.,]?\d|(?:bn|[KkMBT])(?![A-Za-z]))/;
   const LATE_CODE = /^\s*\(?(?:CAD|AUD|NZD|HKD|SGD|MXN)(?![A-Za-z])/;
   const LATE_CURRENCY = /(?:(?:^|[^A-Za-z])(?:USD|US|CAD|AUD|NZD|HKD|SGD|CA|AU|NZ|HK|MX|C|A|R|NT)|\$)\s*$/;
@@ -55,16 +56,23 @@
     // The converted price right before or after node, with the two pieces of text that meet there.
     // Like the scanner, this stops at anything that isn't an inline wrapper.
     function beside(node, side) {
-      const near = scanner.neighbor(node, side, true)?.node;
+      let near = scanner.neighbor(node, side, true)?.node;
+      let joint;
+      // Cents that arrive after "." belong to the price before the point.
+      if (side === 'previousSibling' && near && JOINT.test(near.data) && !converter.ownerOf(near)) {
+        joint = near;
+        near = scanner.neighbor(joint, side, true)?.node;
+      }
       const record = near && converter.ownerOf(near);
       if (!record) return null;
-      const ours = scanner.edge(node, side === 'previousSibling' ? 'nextSibling' : 'previousSibling', true);
+      const ours = joint || scanner.edge(node, side === 'previousSibling' ? 'nextSibling' : 'previousSibling', true);
       return {record, theirs: near, ours, price: near.parentElement?.closest(scanner.MARKER)};
     }
     // Late cents, "M" or "CAD" after a price change what it was.
     function changedByNext({theirs, ours, price}) {
       if (!price || !ours) return false;
-      const text = ours.data.slice(0, 12);
+      let text = ours.data.slice(0, 12);
+      if (JOINT.test(text)) text = text.trim() + (scanner.neighbor(ours, 'nextSibling')?.node.data.slice(0, 12) || '');
       const where = () => scanner.placement(theirs, ours);
       const twoDigits = /^\s*\d{2}\s*$/.test(text);
       if (LATE_CODE.test(text) || (twoDigits && scanner.raised(ours, theirs))) return where() !== 'apart';

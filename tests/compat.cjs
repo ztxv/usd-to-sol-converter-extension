@@ -572,6 +572,31 @@ test('a split price made of adjacent text nodes is read again when digits arrive
   await until(() => text('#x'), '19.990 SOL');
 });
 
+// Sites often build a price as separate whole, separator and fraction elements.
+test('a separator in an element of its own joins the two halves of a price', async () => {
+  await load('<p id="a"><span>$5</span><span>.</span><span>99</span></p><p id="b"><b>$5</b>.<sup>99</sup></p>' +
+    '<p id="c"><span>$1</span><span>,</span><span>999</span></p><p id="d">Pay <b>$5</b>. <b>99</b> left</p>' +
+    '<p id="e"><b>$5</b>.<sup>1</sup></p><div id="ready">$1</div>');
+  await until(() => text('#c'), '19.990 SOL');
+  assert.equal(await text('#a'), '0.05990 SOL');
+  assert.equal(await text('#b'), '0.05990 SOL');
+  assert.equal(await text('#d'), 'Pay 0.05000 SOL. 99 left');
+  assert.equal(await text('#e'), '0.05000 SOL.1', 'a footnote mark is not cents');
+});
+const jointed = {
+  'a point and cents arrive together': ['x.insertAdjacentHTML("beforeend", "<span>.</span><span>99</span>")', '0.05990 SOL'],
+  'the cents arrive after the point': ['x.insertAdjacentHTML("beforeend", "<span>.</span>"); setTimeout(() => x.insertAdjacentHTML("beforeend", "<span>99</span>"), 150)', '0.05990 SOL'],
+  'a comma and three digits arrive together': ['x.insertAdjacentHTML("beforeend", "<span>,</span><span>999</span>")', '59.990 SOL']
+};
+for (const [name, [change, want]] of Object.entries(jointed)) {
+  test(`a converted price is read again when ${name}`, async () => {
+    await load('<p id="x"><span>$5</span></p><div id="ready">$1</div>');
+    await until(() => text('#x'), '0.05000 SOL');
+    await page.evaluate(change);
+    await until(() => text('#x'), want);
+  });
+}
+
 // Runs on its own browser: reloading the extension would break the shared one.
 test('after an extension reload the next page change returns the page to USD', async () => {
   const own = await launch({extension: process.env.EXTENSION_DIR, rate: 100});

@@ -154,6 +154,7 @@
     return Boolean(small && a && b && a.bottom - b.bottom > a.height * 0.15);
   }
 
+  const JOINT = /^\s*[.,]\s*$/;
   // Does the text next door change what this match says? ".99" or "M" after it, "CA" before it.
   function continues(node, side, match) {
     const next = neighbor(node, side);
@@ -169,6 +170,13 @@
       return dollar || /^\d{3}(?!\d)/.test(match.original) || detect(text).at(-1)?.end !== text.trimEnd().length;
     }
     if (dollar && /^\s*\(?(?:CAD|AUD|NZD|HKD|SGD|MXN)(?![A-Za-z])/.test(text)) return placement(node, next.node) !== 'apart';
+    // "." or "," in a node of its own counts only with cents or a full thousands group behind it.
+    if (JOINT.test(text)) {
+      const after = !next.spaced && neighbor(next.node, 'nextSibling');
+      const group = text.trim() === '.' ? /^\d{2}(?!\d)/ : /^\d{3}(?!\d)/;
+      return Boolean(after) && !after.spaced && group.test(after.node.data) &&
+        placement(node, next.node) === 'touching' && placement(next.node, after.node) === 'touching';
+    }
     const twoDigits = /^\s*\d{2}\s*$/.test(text);
     if (twoDigits && raised(next.node, node)) return placement(node, next.node) !== 'apart';
     if (next.spaced || !/^(?:[.,]?\d|[-–]\d|(?:bn|[KkMBT])(?![A-Za-z]))/.test(text)) return false;
