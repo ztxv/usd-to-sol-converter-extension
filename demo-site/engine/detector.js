@@ -76,6 +76,9 @@
       if (/^[.,'’]\d/.test(rest) || /^\.[a-z_(]/.test(rest)) continue;
       // Thousands separated by a no-break or thin space: "$1 299" must not become "$1".
       if (low !== undefined && !low.includes('.') && /^[\u00a0\u2009\u202f]\d{3}(?!\d)/.test(rest)) continue;
+      // An ordinary space too: "USD 45 284" in OECD and European writing. "$5 100%" is still $5.
+      if (low !== undefined && !lowScale && high === undefined && /^\d{1,3}$/.test(low) &&
+        /^ \d{3}(?![\dA-Za-z%-]|[.,]\d)/.test(rest)) continue;
       if (plain !== undefined && /^\d{3}(?:\.|$)/.test(plain) && /\d[ \u00a0\u2009\u202f]$/.test(head)) continue;
 
       const bare = raw.startsWith('$') && !/usd$/i.test(raw);

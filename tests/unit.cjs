@@ -137,6 +137,13 @@ test('tickers, code, math and malformed numbers', () => {
     ['≈0.5 SOL', []]
   ]);
 });
+test('a number that may go on after a space stays in USD', () => {
+  expect([
+    ['income is USD 45 284 a year', []], ['OECD average of USD 33 604 and', []], ['a $25 000 grant', []],
+    ['$5 100% guaranteed', [5]], ['$20 128GB model', [20]], ['$10 100-pack', [10]], ['$1,500 300 sold', [1500]],
+    ['$4.99 100 pieces', [4.99]], ['$5 1000 times', [5]]
+  ]);
+});
 test('a bare "$" can be switched off without losing explicit USD', () => {
   expect([['$5', []], ['$10-20', []], ['US$5', [5]], ['USD 5', [5]], ['5 USD', [5]], ['$5 USD', [5]]], {bareDollar: false});
 });
