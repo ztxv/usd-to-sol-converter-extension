@@ -67,6 +67,7 @@ It's for fun and display only. There's no wallet, no account and no trading. You
 | `$SOL` `$BTC` `$5 USDC` `BTC/USD 97,000` | Left alone (tickers) |
 | `-$5` `$5m` `$10-$20m` `$5GB` `USD49` | Left alone (negative or ambiguous) |
 | `$1,23` `$1.299,99` `$1 299` (no-break space) | Left alone (not a US number format) |
+| `$25 000` `USD 45 284` | Left alone (may be thousands) |
 | `$HOME` `${price}` `$1abc` and anything in code blocks | Left alone (code) |
 
 A bare `$` means US dollars unless the page says otherwise. If the address ends in a dollar country such as `.ca` or `.au`, the page language is something like `en-CA`, or the page declares another dollar currency, only amounts marked `US$` or `USD` are converted. The popup says so when that happens.

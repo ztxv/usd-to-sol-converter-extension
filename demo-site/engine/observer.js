@@ -145,6 +145,7 @@
     function ingest(list) {
       for (const {type, target, addedNodes, removedNodes, previousSibling, nextSibling} of list) {
         if (type === 'attributes') { roots.add(target); continue; }
+        if (type === 'characterData' && converter.unchanged(target)) continue;
         const owner = converter.ownerOf(target);
         if (owner) changed.add(owner);
         if (owner && type === 'characterData') freed.add(target);

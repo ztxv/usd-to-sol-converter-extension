@@ -52,13 +52,21 @@
     const rect = element.getBoundingClientRect();
     return (rect.width > 0 && rect.width <= 1.5 && rect.height <= 1.5) || rect.right <= -500;
   }
+  // Transparent but still read aloud: how Amazon hides the full copy of a truncated label.
+  // Only text that has a drawn copy counts, since other transparent text may be about to fade in.
+  function seeThrough(element) {
+    if (element.getAttribute('aria-hidden') === 'true') return false;
+    const style = getComputedStyle(element);
+    return (style.position === 'absolute' || style.position === 'fixed') && style.opacity === '0';
+  }
+  const silentCopy = element => clipped(element) || (seeThrough(element) && hasStyledTwin(element));
   const siblings = element => {
     const parent = element.parentElement;
     return parent && parent.childElementCount <= 12 ? [...parent.children].filter(other => other !== element) : [];
   };
   // Stores often pair a styled copy of a price (aria-hidden) with a spoken copy (visually hidden).
   const hasSpokenTwin = element => element.matches('.a-price > *') ||
-    siblings(element).some(other => /\d/.test(other.textContent) && clipped(other));
+    siblings(element).some(other => /\d/.test(other.textContent) && (clipped(other) || seeThrough(other)));
   const hasStyledTwin = element =>
     siblings(element).some(other => other.getAttribute('aria-hidden') === 'true' && /\d/.test(other.textContent));
   // Dialog libraries mark whole page regions aria-hidden while they are still on screen, which says
@@ -66,12 +74,15 @@
   const isPageRegion = element =>
     element.localName === 'main' || element === document.body || element.parentElement === document.body;
   // Otherwise aria-hidden content is converted only when it is the visible half of such a pair.
+  // The pair covers whatever is inside it: Temu marks the "$" aria-hidden a second time.
   function ariaAllowed(node) {
+    let unexplained = false;
     for (let hidden = elementOf(node).closest('[aria-hidden="true"]'); hidden;
       hidden = hidden.parentElement?.closest('[aria-hidden="true"]')) {
-      if (!isPageRegion(hidden) && !hasSpokenTwin(hidden)) return false;
+      if (hasSpokenTwin(hidden)) unexplained = false;
+      else if (!isPageRegion(hidden)) unexplained = true;
     }
-    return true;
+    return !unexplained;
   }
   // 'visible', 'hidden' (not on screen), or 'spoken' (the screen-reader half of a pair, left in USD).
   function presentation(node) {
@@ -81,6 +92,7 @@
     if (visibility !== 'visible' || element.getClientRects().length === 0) return 'hidden';
     for (let level = 0; element && level < 3; level++, element = element.parentElement) {
       if (clipped(element)) return hasStyledTwin(element) ? 'spoken' : 'visible';
+      if (seeThrough(element) && hasStyledTwin(element)) return 'spoken';
     }
     return 'visible';
   }
@@ -96,7 +108,7 @@
     if (node.nodeType !== 1) return null;
     if (!PASSIVE.has(node.localName) || (!into && node.matches(MARKER))) return false;
     const {display} = getComputedStyle(node);
-    if (display === 'none' || clipped(node)) return null;
+    if (display === 'none' || silentCopy(node)) return null;
     for (let child = side === 'nextSibling' ? node.firstChild : node.lastChild; child; child = child[side]) {
       const found = edge(child, side, into, gap);
       if (found !== null) return found;
@@ -205,7 +217,7 @@
           pieces.push({node: child, struck, ghost});
         } else if (child.nodeType === 1) {
           const style = getComputedStyle(child);
-          if (style.display === 'none' || clipped(child)) continue;
+          if (style.display === 'none' || silentCopy(child)) continue;
           // Links, images, line breaks and controls end a price.
           if (!PASSIVE.has(child.localName) || child.matches(`${UNSAFE},${MARKER}`)) {
             // Remember a converted price that didn't include its currency code.
@@ -332,6 +344,54 @@
 
   const asRange = match => ({start: match.start, end: match.end, match});
 
+  // The blank text between two nodes, such as a non-breaking space in a span of its own.
+  // null when there is anything else there.
+  function blanksBetween(first, second) {
+    let common = first.parentNode;
+    while (common && !common.contains(second)) common = common.parentNode;
+    if (!common) return null;
+    const walker = document.createTreeWalker(common, NodeFilter.SHOW_TEXT);
+    walker.currentNode = first;
+    const blanks = [];
+    for (let node = walker.nextNode(); node !== second; node = walker.nextNode()) {
+      if (!node || node.data.trim()) return null;
+      if (node.data) blanks.push(node);
+    }
+    return blanks;
+  }
+  // "$5.7" + a wrapped space + "trillion": the unit is in another node, often of a paragraph too long
+  // to be read as one price. Read the amounts together with the text that names their unit, and on
+  // through any further ones the same way. null when no unit follows.
+  function unitAcross(start, options, forms) {
+    const parts = [];
+    let node = start, from = 0, ranges = [];
+    for (;;) {
+      const {data} = node;
+      const tail = detect(data, options).filter(match => match.start >= from).at(-1);
+      const next = tail && !endsInUnit.test(tail.original) && /^\s*$/.test(data.slice(tail.end)) &&
+        neighbor(node, 'nextSibling');
+      if (!next || !unitAfter.test(next.node.data) || placement(node, next.node) === 'apart') break;
+      const blanks = blanksBetween(node, next.node);
+      if (!blanks || [...blanks, next.node].some(other => blocked(other, forms) || !ariaAllowed(other)) ||
+        presentation(next.node) !== 'visible') break;
+      const gap = blanks.map(blank => blank.data).join('');
+      const offset = data.length + gap.length;
+      const matches = detect(data + gap + next.node.data, options).filter(match => match.start >= from);
+      const whole = matches.find(match => match.start === tail.start);
+      if (!whole || whole.end <= offset) break;
+      ranges.push(...matches.filter(match => match.start < tail.start).map(asRange),
+        {start: tail.start, end: data.length, match: {...whole, original: whole.original.replace(/\s+/g, ' ')}});
+      parts.push({node, ranges}, ...blanks.map(blank => ({node: blank, ranges: [{start: 0, end: blank.data.length, match: null}]})));
+      node = next.node;
+      from = whole.end - offset;
+      ranges = [{start: 0, end: from, match: null}];
+    }
+    if (!parts.length) return null;
+    ranges.push(...detect(node.data, options).filter(match => match.start >= from).map(asRange));
+    parts.push({node, ranges});
+    return {parts};
+  }
+
   // What to do with a text node that mentions dollars: null, {hidden: element} or {parts}.
   function plan(node, options, forms) {
     if (!node.isConnected || blocked(node, forms) || !ariaAllowed(node)) return null;
@@ -361,6 +421,8 @@
     // Nothing can be measured until it is on screen.
     const shown = presentation(node);
     if (shown === 'hidden') return {hidden: elementOf(node)};
+    const united = partial && shown === 'visible' && unitAcross(node, options, forms);
+    if (united) return united;
     if (partial || dangling) {
       const split = composite(node, options, forms);
       if (split?.hidden) return split;

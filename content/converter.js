@@ -24,8 +24,9 @@
       img.alt = '';
       img.setAttribute('aria-hidden', 'true');
       img.style.cssText = IMAGE_STYLE;
-      // A page that blocks the image keeps the text, without a broken icon.
-      img.addEventListener('error', () => img.remove(), {once: true});
+      // A page that blocks the image keeps the text, without a broken icon. Hidden rather than removed:
+      // removing it would look like the page changing the price.
+      img.addEventListener('error', () => img.style.setProperty('display', 'none', 'important'), {once: true});
       img.src = chrome.runtime.getURL('assets/solana.svg');
       span.append(img);
     }
@@ -104,6 +105,16 @@
     const part = owners.get(node)?.parts.find(item => item.node === node);
     if (part) part.rewritten = true;
   }
+  // Some scripts save text back exactly as they found it, SOLify's included. That changes nothing.
+  // Only for text SOLify added: the same value in one of the page's own nodes is the page's new text.
+  function unchanged(node) {
+    const record = ownerOf(node);
+    if (!record) return false;
+    const added = record.extras.find(extra => extra.node === node);
+    if (added) return node.data === added.data;
+    const span = node.parentNode;
+    return record.spans.some(item => item.node === span) && span.textContent === rendered.get(span).text;
+  }
   // Every record that has a node inside this subtree.
   function within(root) {
     const found = new Set();
@@ -179,5 +190,5 @@
     return parent;
   }
 
-  globalThis.SolifyConverter = {apply, ownerOf, touch, within, intact, release, restore, rerender, restoreUnsafe, adopt};
+  globalThis.SolifyConverter = {apply, ownerOf, touch, unchanged, within, intact, release, restore, rerender, restoreUnsafe, adopt};
 })();

@@ -625,6 +625,74 @@ for (const [name, [change, want]] of Object.entries(jointed)) {
   });
 }
 
+// Wikipedia and news sites glue a unit on with a non-breaking space in a span of its own.
+const long = 'Household wealth has been rising for most of the past decade. '.repeat(8);
+const nbsp = '<span style="white-space:nowrap">&nbsp;</span>';
+const unitAcross = {
+  'a unit after a wrapped space is part of the amount': [`${long}It was $5.7${nbsp}trillion.`, `${long}It was 57.00B SOL.`],
+  'a unit after a wrapped number is part of the amount': [`${long}Worth <span>$5</span> million now.`, `${long}Worth 50,000.00 SOL now.`],
+  'both ends of a range take a unit after a wrapped space': [`${long}From $10–$20${nbsp}million.`, `${long}From 100,000.00 SOL–200,000.00 SOL.`],
+  'consecutive amounts with wrapped units are all read': [`${long}It hit $20.1${nbsp}trillion, first above $20${nbsp}trillion, after $7.`,
+    `${long}It hit 201.00B SOL, first above 200.00B SOL, after 0.07000 SOL.`],
+  'a figure that may share a wrapped unit stays in USD': [`${long}Costs were $2 and $3${nbsp}billion.`, `${long}Costs were $2 and 30.00M SOL.`]
+};
+for (const [name, [html, want]] of Object.entries(unitAcross)) {
+  test(name, async () => { await roundTrip(`<p>${html}</p>`, flat(want)); });
+}
+
+// CNBC has a script that writes text back into the page unchanged, SOLify's included.
+test('a page that re-saves converted text unchanged does not undo it', async () => {
+  await load('<p id="x">Only $19.99 today</p><p id="y">Was <b>$5</b>, now $3.</p><script>' +
+    'new MutationObserver(() => { for (const span of document.querySelectorAll("[data-solified]"))' +
+    ' for (const node of span.parentNode.childNodes) { const own = node === span ? span.lastChild : node;' +
+    ' if (own.nodeType === 3 && / SOL$|^ today$|^\\.$/.test(own.data)) own.data = own.data; } })' +
+    '.observe(document.getElementById("t"), {childList: true, subtree: true});</script>', {enabled: false});
+  await on();
+  await page.waitForFunction(() => document.querySelectorAll('#t [data-solified]').length === 3);
+  await page.evaluate(() => { window.first = [...document.querySelectorAll('#t [data-solified]')]; });
+  await page.waitForTimeout(600);
+  assert.equal(await page.evaluate(() => first.every(span => span.isConnected)), true, 'converted once');
+  assert.equal(await text('#x'), 'Only 0.1999 SOL today');
+  await off();
+  await until(() => text('#x'), 'Only $19.99 today');
+  assert.equal(await text('#y'), 'Was $5, now $3.');
+});
+test('a logo that fails to load leaves the price converted', async () => {
+  await load('<p id="x">Only $19.99 today</p>', {enabled: false});
+  await on({displayStyle: 'logo'});
+  await page.waitForFunction(() => document.querySelector('#x [data-solified] img'));
+  await page.evaluate(() => {
+    window.first = document.querySelector('#x [data-solified]');
+    first.querySelector('img').dispatchEvent(new Event('error'));
+  });
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => first.isConnected), true, 'not undone and redone');
+  assert.equal(await page.locator('#x img:visible').count(), 0, 'no broken icon');
+  assert.equal(await text('#x'), 'Only 0.1999 SOL today');
+});
+
+// Temu: a spoken copy, then the drawn price with its "$" marked aria-hidden a second time.
+const spoken = '<style>.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}</style>';
+const drawn = '<div aria-hidden="true"><span aria-hidden="true">$</span><span>6</span><span>.26</span></div>';
+test('a price with a second aria-hidden inside its hidden half is converted', async () => {
+  await roundTrip(`${spoken}<div><span class="sr">$6.26</span>${drawn}</div>`, '$6.260.06260 SOL');
+});
+test('nested aria-hidden without a spoken copy stays in USD', async () => {
+  await untouched(`${spoken}<div>${drawn}</div>`);
+  await untouched(`${spoken}<div><div aria-hidden="true"><span class="sr">$6.26</span>${drawn}</div></div>`);
+});
+
+// Amazon's truncated labels: the full copy is still in place but transparent, and the cut copy is drawn.
+const truncated = '<style>.cut-box{display:inline-block;position:relative}.full{position:absolute;left:0;top:0;opacity:0}</style>';
+test('the drawn half of a truncated label is converted, not the transparent copy', async () => {
+  await roundTrip(`${truncated}<span class="cut-box"><span class="full">Under $50,000</span>` +
+    '<span aria-hidden="true">Under $50,000</span></span>', 'Under $50,000Under 500.00 SOL');
+});
+test('transparent text with no drawn copy is still converted, ready for when it fades in', async () => {
+  await load(`${truncated}<div style="position:relative"><span class="full">Only $5</span></div>`);
+  await until(() => text('#t'), 'Only 0.05000 SOL');
+});
+
 // Runs on its own browser: reloading the extension would break the shared one.
 test('after an extension reload the next page change returns the page to USD', async () => {
   const own = await launch({extension: process.env.EXTENSION_DIR, rate: 100});
