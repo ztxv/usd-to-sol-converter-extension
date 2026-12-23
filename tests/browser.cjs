@@ -68,11 +68,14 @@ const extension = path.resolve(__dirname, '..');
     assert.equal(await page.locator('#basic [data-solified]').count(), 6);
     assert.equal(await page.locator('#notations [data-solified]').count(), 7);
     assert.equal(await page.locator('#multiple [data-solified]').count(), 2);
-    assert.equal(await page.locator('#million').textContent(), 'The company raised 1.002 SOL million.');
+    assert.equal(await page.locator('#million').textContent(), 'The company raised 1.00M SOL.');
     assert.equal(await page.locator('#safe-input').inputValue(), '$100');
     assert.equal(await page.locator('#safe-code').textContent(), 'const price = "$100";');
     assert.equal(await page.locator('#editable').textContent(), 'Editable text: $100');
-    assert.equal(await page.locator('#nested').innerHTML(), '<span>$</span><span>99</span><sup>99</sup>');
+    // Superscript cents read as one price, and the site's own elements stay in place.
+    assert.equal(await page.locator('#nested [data-solified]').getAttribute('data-original-usd'), '$99.99');
+    assert.equal(await page.locator('#nested').textContent(), '1.002 SOL');
+    assert.equal(await page.locator('#nested > span, #nested > sup').count(), 3);
     assert.equal(await page.locator('#non-usd [data-solified]').count(), 0);
     assert.match(await page.locator('#basic [data-solified]').first().getAttribute('title'), /Original: \$5 USD/);
     await page.getByRole('button', {name:'Add a price', exact:true}).click();
@@ -96,11 +99,11 @@ const extension = path.resolve(__dirname, '..');
     await page.evaluate(() => { document.querySelector('#changing [data-solified]').lastChild.data = '$200'; });
     await wait(() => document.querySelector('#changing')?.textContent.includes('2.004 SOL'));
     await worker.evaluate(async () => chrome.storage.local.set({settings:{displayStyle:'ticker', precisionMode:'meme', showOriginalOnHover:false}}));
-    await wait(() => document.querySelector('#million')?.textContent.includes('1.00 $SOL'));
+    await wait(() => document.querySelector('#million')?.textContent.includes('1.00M $SOL'));
     assert.equal(await page.locator('#million img').count(), 0);
     assert.equal(await page.locator('#million [data-solified]').getAttribute('title'), null);
-    await worker.evaluate(async () => chrome.storage.local.set({settings:{precisionMode:'autistic'}}));
-    await wait(() => document.querySelector('#million')?.textContent.includes(String(100/99.82)));
+    await worker.evaluate(async () => chrome.storage.local.set({settings:{precisionMode:'degen'}}));
+    await wait(() => document.querySelector('#million')?.textContent.includes(String(100e6/99.82)));
     const tabId = await worker.evaluate(async () => {
       for (const tab of await chrome.tabs.query({})) {
         try { if (await chrome.tabs.sendMessage(tab.id, {type:'PAGE_STATUS'})) return tab.id; } catch {}
@@ -112,6 +115,7 @@ const extension = path.resolve(__dirname, '..');
     await wait(() => !document.querySelector('[data-solified]'));
     assert.equal(await page.locator('#basic').textContent(), '$5 · $5.00 · $9.99 · $100 · $1,000 · $1,299.99');
     assert.equal(await page.locator('#changing').textContent(), 'Current price: $200.');
+    assert.equal(await page.locator('#nested').innerHTML(), '<span>$</span><span>99</span><sup>99</sup>');
     assert.ok(await page.evaluate(() => document.getElementById('amazon-normal').innerHTML === window.amazonOriginal && document.querySelector('#amazon-normal .a-price-symbol') === window.amazonSymbol));
     assert.equal(await page.locator('#amazon-sale > [aria-hidden]').textContent(), '$69.95');
     await page.getByRole('button', {name:'Add a price', exact:true}).click();
@@ -128,7 +132,7 @@ const extension = path.resolve(__dirname, '..');
     await worker.evaluate(async () => chrome.storage.local.set({settings:{enabled:true}}));
     await wait(() => document.querySelector('#basic [data-solified]'));
     await worker.evaluate(async () => chrome.storage.local.set({manualRate:{usd:100,updatedAt:Date.now(),provider:'Test fixture'}}));
-    await wait(() => document.querySelector('#million')?.textContent.includes('1.000 SOL'));
+    await wait(() => document.querySelector('#million')?.textContent.includes('1.00M SOL'));
     await page.evaluate(() => {
       const list = document.createElement('div'); list.id = 'bulk';
       for(let i=0;i<2000;i++) { const p = document.createElement('p'); p.textContent = '$10'; list.append(p); }
@@ -144,7 +148,7 @@ const extension = path.resolve(__dirname, '..');
     await popup.selectOption('#display','clean');
     await page.waitForFunction(() => !document.querySelector('#basic img'));
     await popup.selectOption('#precision','meme');
-    await wait(() => document.querySelector('#million')?.textContent.includes('1.00 SOL'));
+    await wait(() => document.querySelector('#million')?.textContent.includes('1.00M SOL'));
     await popup.locator('#restore').click();
     await wait(() => !document.querySelector('[data-solified]'));
     await popup.locator('#restore').click();

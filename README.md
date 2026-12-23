@@ -6,7 +6,7 @@
 
 **Same internet. Different denomination.**
 
-A Chrome extension that shows every dollar price on the web in SOL. `$100 million` becomes `1.002 SOL million`, and the rest of the sentence stays exactly as it was.
+A Chrome extension that shows every dollar price on the web in SOL. At $99.82 per SOL, `$100 million` becomes `1.00M SOL`, and the rest of the sentence stays exactly as it was.
 
 [![Check extension](https://github.com/ztxv/usd-to-sol-converter-extension/actions/workflows/check.yml/badge.svg)](https://github.com/ztxv/usd-to-sol-converter-extension/actions/workflows/check.yml)
 ![Manifest V3](https://img.shields.io/badge/manifest-v3-4285F4?logo=googlechrome&logoColor=white)
@@ -16,7 +16,7 @@ A Chrome extension that shows every dollar price on the web in SOL. `$100 millio
 
 ### [**▶ Try the live demo at solify-extension.vercel.app**](https://solify-extension.vercel.app/)
 
-[Install](#install) &nbsp;·&nbsp; [How it works](#how-it-works) &nbsp;·&nbsp; [Privacy](#privacy-and-permissions) &nbsp;·&nbsp; [Demo site](#demo-site)
+[Install](#install) &nbsp;·&nbsp; [What gets converted](#what-gets-converted) &nbsp;·&nbsp; [How it works](#how-it-works) &nbsp;·&nbsp; [Privacy](#privacy-and-permissions) &nbsp;·&nbsp; [Demo site](#demo-site)
 
 </div>
 
@@ -40,15 +40,36 @@ It's for fun and display only. There's no wallet, no account and no trading. You
 
 ## Features
 
-- **Reads real-world prices.** `$5`, `$1,299.99`, `US$49`, `USD 49`, `49 USD`, several amounts in one sentence, and the split-element prices big stores use.
+- **Reads real-world prices.** `$5`, `$1,299.99`, `US$49`, `49 USD`, `$10–$20`, `$2.5M`, `$19.99/mo` and more. See [what gets converted](#what-gets-converted).
+- **Reads prices built from pieces.** Stores often draw `$19⁹⁹` as three or four elements. SOLify reads them as one price when they sit together on screen.
 - **Three display styles.** **Logo** (inline Solana mark, the default), **Clean** (`1.002 SOL`) and **Ticker** (`1.002 $SOL`).
-- **Three precision modes.** **Meme** (2 decimals), **Normal** (adapts to the size of the amount) and **Autistic** (every digit JavaScript gives you). Tiny amounts show as `<0.000001 SOL` instead of a misleading zero.
+- **Three precision modes.** **Meme** (2 decimals), **Normal** (adapts to the size of the amount) and **Degen** (every digit JavaScript gives you). From a million SOL up, Meme and Normal shorten the number (`34.45M SOL`). Tiny amounts show as `<0.000001 SOL` instead of a misleading zero, and `$0` shows as `0 SOL`.
 - **Hover for the original.** Every converted amount keeps its original USD text in a tooltip.
-- **Restores perfectly.** *Restore USD on this page* puts back the exact original text, character for character, until you resume or reload.
-- **Keeps up with live pages.** A batched `MutationObserver` converts prices the site adds or changes later, without polling.
-- **Protects financial sites.** A built-in list of banks, brokers, exchanges, payment apps and tax portals is never touched. You can switch off any other site with one click.
-- **Never breaks the page.** Inputs, editable text, code blocks, hidden text, links and the page's own JavaScript keep working.
+- **Restores exactly.** *Restore USD on this page* puts back the original text, character for character. The page's own text nodes are never replaced, so frameworks keep working with them.
+- **Keeps up with live pages.** Prices a site adds, changes or re-renders later are picked up in small batches, without polling.
+- **Stays off sensitive pages.** Banks, brokers, exchanges, payment services, tax portals, checkout pages and card forms are left in USD.
 - **Zero dependencies.** Plain HTML, CSS and JavaScript. No build step, no API key, no account.
+
+## What gets converted
+
+| Written on the page | Result |
+| --- | --- |
+| `$5` `$5.00` `$.99` `$1,299.99` `$ 49.99` | Converted |
+| `US$49.99` `US $49.99` `USD 49.99` `USD $49.99` `49.99 USD` `$49.99 USD` | Converted |
+| `$10–$20` `$10 - $20` `$10-20` `$1-2M` | Both ends converted |
+| `$150K` `$2.5M` `$1.2B` `$3bn` `$1T` | The suffix is part of the amount |
+| `$100 million`, `$1.2 billion`, `$5 thousand`, `$2 bn` | The word is part of the amount: `$2 billion` is converted as 2,000,000,000 |
+| `$10-$20 million`, `$5 to $10M` | Both ends are millions |
+| The `$2` in `$2 and $3 billion` or `$2 to 3 billion` | Left alone (may be billions too) |
+| `$19.99/month` `$49.99+` `From $9.99` | The amount is converted, the rest stays |
+| Split across elements: `$` + `19` + superscript `99` | Read as `$19.99` |
+| `CA$5` `A$5` `HK$5` `CAD 5` `$49 CAD` `$100 pesos` `$100 million CAD` `CA$10-$20` | Left alone (not US dollars) |
+| `$SOL` `$BTC` `$5 USDC` `BTC/USD 97,000` | Left alone (tickers) |
+| `-$5` `$5m` `$10-$20m` `$5GB` `USD49` | Left alone (negative or ambiguous) |
+| `$1,23` `$1.299,99` `$1 299` (no-break space) | Left alone (not a US number format) |
+| `$HOME` `${price}` `$1abc` and anything in code blocks | Left alone (code) |
+
+A bare `$` means US dollars unless the page says otherwise. If the address ends in a dollar country such as `.ca` or `.au`, the page language is something like `en-CA`, or the page declares another dollar currency, only amounts marked `US$` or `USD` are converted. The popup says so when that happens.
 
 ## Install
 
@@ -69,7 +90,7 @@ Visit any site with dollar prices. Click the SOLify icon to change settings. The
 | --- | --- |
 | **Conversion** | Global on/off switch. |
 | **Display** | Logo, Clean or Ticker. |
-| **Precision** | Meme, Normal or Autistic. |
+| **Precision** | Meme, Normal or Degen. |
 | **Original on hover** | Show the original USD text in a tooltip. |
 | **This site** | Turn conversion off for the current hostname. The setting persists. |
 | **Restore USD** | Pause the current page until you resume or reload. |
@@ -83,21 +104,25 @@ Visit any site with dollar prices. Click the SOLify icon to change settings. The
 manifest.json                  Manifest V3 registration and permissions
 background/service-worker.js   Price requests, cache, request deduplication, cooldown
 content/
-  detector.js                  USD recognition (pure, no DOM)
-  converter.js                 Per-amount span replacement and original-text records
-  content.js                   Initial scan, MutationObserver batching, restore, settings
+  detector.js                  USD recognition in a string (pure, no DOM)
+  scanner.js                   Decides what on the page is a price (reads the DOM, never writes)
+  converter.js                 Shows SOL, remembers the original, restores it
+  observer.js                  Batches work and follows page changes and open shadow roots
+  content.js                   Settings, the pinned quote, eligibility and popup messages
 utils/
   formatting.js                USD → SOL math and precision modes
-  settings.js                  Defaults, validation, protected financial sites
+  settings.js                  Defaults and validation
+  sites.js                     Protected sites, checkout pages, other-dollar pages
 popup/                         Plain HTML, CSS and JavaScript controls
 demo-site/                     Static demo page (see below)
-tests/                         Unit, rate-provider and browser integration tests
+tests/                         Unit, provider, browser, framework, fuzz and performance tests
 ```
 
-1. **Detect.** A strict pattern matches USD notation and rejects anything it can't be sure about: `CA$`, `AU$`, negatives, malformed grouping like `$1,23`, and identifiers like `$10abc`.
+1. **Detect.** A strict pattern matches USD notation and rejects anything it can't be sure about. For prices split across elements, the pieces must also touch or nearly touch on screen.
 2. **Price.** The service worker fetches SOL/USD and pins one quote per page, so every amount on a page uses the same rate.
-3. **Replace.** Each amount gets its own inline `<span>`. SOLify never rewrites a parent's `innerHTML`, never changes form values or data attributes, and never touches site JavaScript state. Scans skip unsafe branches and process at most 250 text nodes per batch.
-4. **Watch and restore.** A `Map` tracks every span SOLify owns along with its exact original text. If the site edits one of those spans, SOLify lets the site's version win and treats it as new content.
+3. **Replace.** The price's characters are trimmed out of the page's text node and an inline `<span>` is placed beside it. SOLify never rewrites `innerHTML`, never removes the page's nodes, and never changes form values or data attributes.
+4. **Watch.** A `MutationObserver` queues what changed. Text is read in batches of up to 100 nodes before anything is written, then yields to the page.
+5. **Restore.** Every change is recorded. If the site edits or moves something SOLify converted, the site's version wins and is read again as new content.
 
 ## Market price
 
@@ -122,7 +147,30 @@ If both providers fail, SOLify keeps using a quote less than 15 minutes old and 
 | `api.coinbase.com`, `api.kraken.com` | Price requests from the service worker. |
 | Web-accessible `assets/solana.svg` | The bundled inline logo. |
 
-The protected list covers a set of major banks, brokers, crypto exchanges, payment services and tax portals, including their subdomains. It can't be overridden from the popup. It isn't an exhaustive list of financial sites, so you can turn off any other site yourself.
+The full policy is in [PRIVACY.md](PRIVACY.md).
+
+### Pages SOLify leaves alone
+
+- **Financial sites.** A built-in list of about 110 banks, credit unions, brokers, exchanges, wallets, payment, tax, payroll and credit services, including their subdomains, plus hosts that are plainly banks (`*.bank`, `onlinebanking.*`).
+- **Checkout and payment pages.** Hosts such as `checkout.` or `pay.`, paths such as `/checkout` or `/billing`, and any form that asks for a card number.
+- **Anything you type into or act on.** Form fields, editable text, buttons and menus keep their USD text.
+
+These can't be overridden from the popup. No list is complete, so use **This site** to switch off anywhere else you'd rather not convert.
+
+## Performance
+
+SOLify doesn't poll. It reads text in batches before writing, and afterwards looks only at what changed. Medians of five runs from `tests/perf.cjs` on large generated pages, compared with 1.4.4 on the same machine (4 vCPUs, headless Chromium 159):
+
+| Page | 1.4.4 | 1.5.0 |
+| --- | --- | --- |
+| Convert 3,000 prices | 4.0 s | 0.47 s |
+| Convert 5,000 prices | 24.4 s | 0.92 s |
+| Layouts for 3,000 prices | 3,000 | 30 |
+| Longest main-thread task, 5,000 prices | 1.7 s | under 50 ms |
+| Turn off and on 10 times, 900 prices | 17.1 s | 1.6 s |
+| JS heap, 5,000 prices | 3.1 MB | 5.8 MB |
+
+The extra memory is the record kept for each price so it can be restored exactly. Synthetic pages show how the code scales, not how fast any particular site will be.
 
 ## Demo site
 
@@ -157,21 +205,35 @@ Sharing the demo link in iMessage, Slack, Discord, X or LinkedIn shows a branded
 
 The production code has no dependencies. After you edit it, click **Reload** on SOLify in `chrome://extensions`, then reload the test page. To debug, inspect the service worker from the extension card for price errors, or right-click the popup and choose **Inspect** for its UI.
 
-**Fast tests** (Node.js 18+, also run in CI):
+CI runs every suite below except the timings in `perf.cjs`.
+
+**Fast tests** (Node.js 18+):
 
 ```sh
 node --test tests/unit.cjs tests/rates.cjs
 ```
 
-**Browser integration tests** load the real MV3 extension into a temporary Chrome for Testing profile:
+**Browser tests** load the real MV3 extension into a temporary Chromium profile:
 
 ```sh
 npm install --no-save --package-lock=false playwright
 npx playwright install chromium
-node tests/browser.cjs
+node tests/browser.cjs    # end-to-end: settings, popup, providers, restoration, protected sites
+node tests/compat.cjs     # price layouts, page changes and safety rules as small fixtures
+node tests/fuzz.cjs       # random page changes; checks restoration and compares with a fresh scan
+node tests/perf.cjs       # timings on large pages
 ```
 
-They cover site edits, exact restoration, duplicate protection, settings, disabled domains, dynamic prices, a 2,000-price batch, provider failure and protected hosts. Set `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH` to reuse existing tooling, and `SOLIFY_SCREENSHOTS` to save screenshots.
+**Framework tests** run real React and Vue rendering. Install the libraries somewhere outside the repository and point to them:
+
+```sh
+mkdir /tmp/frameworks && (cd /tmp/frameworks && npm install react@18 react-dom@18 vue@3)
+FRAMEWORKS_DIR=/tmp/frameworks node tests/frameworks.cjs
+```
+
+Set `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH` to reuse existing tooling, and `SOLIFY_SCREENSHOTS` to save screenshots from `browser.cjs`. `compat.cjs` and `perf.cjs` accept `EXTENSION_DIR` to run against another build, and `fuzz.cjs` takes `FUZZ_SEEDS`, `FUZZ_STEPS` and `FUZZ_SEED`.
+
+**Store package.** `scripts/package.sh` writes `dist/solify-<version>.zip` with only the files the extension needs.
 
 **Local playground.** Run this from the repository root, then open [127.0.0.1:8080/tests/demo.html](http://127.0.0.1:8080/tests/demo.html) with the extension loaded:
 
@@ -185,24 +247,40 @@ The extension's permissions don't include `file://` URLs, so the playground has 
   <img src="docs/screenshots/extension-playground.png" width="620" alt="The local test playground with the real extension converting it">
 </p>
 
-<details>
-<summary><b>Known limits</b></summary>
+## Compatibility and limits
 
-<br>
+Not every price on every site is converted. When SOLify can't be sure, it leaves the text in USD.
 
-- Split-element prices are supported only for passive Amazon-style `.a-price` markup. Other prices split across nested elements are skipped so the site's structure stays intact. Shadow DOM, frames, canvas, images, PDFs and Chrome's internal or Web Store pages aren't processed.
-- A bare `$` is assumed to be USD. Common non-USD prefixes are excluded, but this isn't a full currency-language parser. Negative amounts, malformed grouping and amounts above JavaScript's safe-integer range are skipped.
-- Words like `million` and `billion`, and the rest of the sentence, stay as they are. Long precision uses floating-point math, not arbitrary-precision finance math.
-- Invisible content is skipped. Newly inserted content and changes to `hidden` or `aria-hidden` are noticed, but CSS-only visibility changes to existing content may need a reload.
-- Only visible DOM text changes. A site that reads back its own rendered text could notice, and some reactive sites may keep replacing the spans. If that happens, use Restore USD or turn the site off.
-- The logo disappears cleanly if a site blocks images. A site's CSS can affect how the inline text looks.
+**Not read at all:**
+
+- Frames, closed shadow roots, canvas, images, SVG text, PDFs, text drawn by CSS, and Chrome's internal and Web Store pages.
+- A shadow root that a page attaches to an element *after* SOLify has scanned it (some lazily loaded web components) until that element is scanned again.
+- Buttons, menus, form fields, editable text and code.
+
+**Deliberately skipped:**
+
+- Hidden content. Screen-reader copies of a styled price stay in USD, so assistive technology reads the site's own wording.
+- Amounts that are negative, ambiguous or not in US number format (see [the table](#what-gets-converted)).
+- Split prices whose pieces aren't visibly together, or are more than a few inline elements deep.
+- An element the page keeps rewriting back to the same price.
+
+**Things to know:**
+
+- A bare `$` is assumed to be USD unless the page points elsewhere. That guess can be wrong.
+- Only visible DOM text changes. A site that reads back its own text, and anything you copy, will contain SOL.
+- On React and Vue sites, SOLify waits for the page to load and go idle before the first change. If part of a page hydrates later than that, the framework may log a mismatch warning and re-render that part.
+- Changes made only through CSS to what is visible aren't noticed. If a page hides just part of a converted price that way, the SOL figure stays until a reload.
+- When a page rearranges pieces of text that run into each other (digits against digits, a stray `$` or `USD`), an amount or currency word can be left as written, or read differently than after a reload.
+- After the extension is reloaded or updated, open tabs return to USD on their next change. Reload a tab to convert it again.
 - Turning a site off applies to that exact hostname. Restore USD applies to the current page only and resets on navigation or reload.
-
-</details>
 
 ## Roadmap
 
 BTC and ETH, more display modes, and Firefox support. None of these are built yet.
+
+## License
+
+The code is under the [MIT License](LICENSE). The Inter font in `scripts/fonts/` is under the SIL Open Font License, and the Solana logo is its owner's trademark, so neither is covered.
 
 ## Disclaimer
 

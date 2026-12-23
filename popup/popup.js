@@ -5,6 +5,7 @@
   let host = '';
   let paused = false;
   let pageAvailable = false;
+  let pageState; // what the page itself reports: why it is left in USD, if it is
   let currentRate;
   let saveQueue = Promise.resolve();
   function notice(id, text) { $(id).textContent = text || ''; $(id).hidden = !text; }
@@ -14,12 +15,17 @@
     $('precision').value = settings.precisionMode;
     $('hover').checked = settings.showOriginalOnHover;
     $('conversion-note').textContent = settings.enabled ? 'SOLify the web.' : 'The world is back in dollars.';
-    const protectedSite = SolifySettings.isProtected(host);
+    const protectedSite = SolifySites.isProtected(host);
     $('site').textContent = host || 'No website open';
+    $('site').title = host; // long names are cut off
     $('site-enabled').checked = Boolean(host) && !protectedSite && !settings.disabledDomains.includes(host);
     $('site-enabled').disabled = !host || protectedSite;
-    $('site-note').textContent = protectedSite ? 'Protected financial site · USD stays USD' : 'Allow conversion on this site';
-    $('restore').disabled = !pageAvailable || protectedSite || !settings.enabled || settings.disabledDomains.includes(host);
+    const paying = !protectedSite && pageState?.reason === 'payment';
+    $('site-note').textContent = protectedSite ? 'Protected financial site · USD stays USD'
+      : paying ? 'Checkout or payment page · USD stays USD'
+        : pageState?.foreignDollar ? 'Local-currency page · only prices marked USD convert'
+          : 'Allow conversion on this site';
+    $('restore').disabled = !pageAvailable || protectedSite || paying || !settings.enabled || settings.disabledDomains.includes(host);
     $('restore').querySelector('span').textContent = paused ? 'Resume SOL on this page' : 'Restore USD on this page';
     const preview = $('preview');
     preview.replaceChildren();
@@ -37,7 +43,7 @@
     $('price').textContent = currentRate ? currentRate.usd.toLocaleString('en-US', {style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2}) : '—';
     const age = currentRate ? Math.max(0, Math.floor((Date.now() - currentRate.updatedAt) / 60_000)) : 0;
     $('updated').textContent = currentRate ? `${age < 1 ? 'Updated just now' : `Updated ${age}m ago`} · ${currentRate.provider}` : 'USD stays unchanged';
-    notice('rate-error', result?.error ? result.error + (currentRate ? ' Using a recent cached quote.' : '') : '');
+    notice('rate-error', result?.error ? (currentRate ? 'Couldn’t refresh. Using a recent cached quote.' : result.error) : '');
   }
   async function requestRate(force = false) {
     $('refresh').disabled = true;
@@ -67,11 +73,7 @@
     if (host) {
       try {
         const state = await chrome.tabs.sendMessage(tab.id, {type: 'PAGE_STATUS'});
-        paused = Boolean(state?.paused); pageAvailable = Boolean(state);
-        if (state?.rate) {
-          const pagePrice = state.rate.usd.toLocaleString('en-US', {style: 'currency', currency: 'USD'});
-          notice('status', `Page quote: ${pagePrice} / SOL. Refresh to update.`);
-        }
+        paused = Boolean(state?.paused); pageAvailable = Boolean(state); pageState = state;
       } catch { notice('status', 'Reload this page to activate SOLify. Some browser pages cannot be changed.'); }
     } else notice('status', 'Open a normal website to use page controls.');
     paintSettings();
@@ -104,6 +106,12 @@
       paintSettings();
     });
     await requestRate();
+    // Worth saying only when the page is converting with a different quote from the one shown here.
+    const pageRate = pageState?.rate;
+    if (pageRate && currentRate && pageRate.usd !== currentRate.usd) {
+      const pagePrice = pageRate.usd.toLocaleString('en-US', {style: 'currency', currency: 'USD'});
+      notice('status', `Page quote: ${pagePrice} / SOL. Refresh to update.`);
+    }
   }
   init().catch(() => notice('status', 'SOLify could not initialize. Close and reopen the popup.'));
 })();

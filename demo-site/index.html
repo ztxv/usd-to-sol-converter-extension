@@ -55,7 +55,7 @@
   <header class="hero wrap" id="top">
     <p class="eyebrow">Chrome extension · Manifest V3 · No account</p>
     <h1>Same internet.<br><span class="grad">Different denomination.</span></h1>
-    <p class="lede">SOLify finds the dollar amounts on whatever site you're reading and shows them in SOL at the current market price. It changes only the numbers, so <em>$100 million</em> turns into <em>1.002 SOL million</em> and the rest of the sentence stays put.</p>
+    <p class="lede">SOLify finds the dollar amounts on whatever site you're reading and shows them in SOL at the current market price. It changes only the amounts, so <em>$100 million</em> turns into <em>1.00M SOL</em> at $99.82 per SOL, and the rest of the sentence stays put.</p>
 
     <div class="ticker-card" aria-live="polite">
       <div class="ticker-line" id="hero-line"></div>
@@ -115,7 +115,7 @@
           <label class="toggle-row"><span><strong>Conversion</strong><small id="conversion-note">SOLify the web.</small></span><input id="enabled" type="checkbox" role="switch" checked><span class="switch" aria-hidden="true"></span></label>
           <div class="divider"></div>
           <div class="select-row"><label for="display">Display</label><select id="display"><option value="logo">Logo</option><option value="clean">Clean</option><option value="ticker">Ticker</option></select></div>
-          <div class="select-row"><label for="precision">Precision</label><select id="precision"><option value="meme">Meme</option><option value="normal" selected>Normal</option><option value="autistic">Autistic</option></select></div>
+          <div class="select-row"><label for="precision">Precision</label><select id="precision"><option value="meme">Meme</option><option value="normal" selected>Normal</option><option value="degen">Degen</option></select></div>
           <div class="preview"><span>PREVIEW</span><output id="preview"></output></div>
           <label class="toggle-row hover-row"><span>Original on hover</span><input id="hover" type="checkbox" role="switch" checked><span class="switch" aria-hidden="true"></span></label>
         </div>
@@ -130,7 +130,7 @@
 
     <ul class="try-list" aria-label="Things to try">
       <li><b>Switch Display</b> between Logo, Clean and Ticker ($SOL).</li>
-      <li><b>Switch Precision.</b> Meme rounds to 2 decimals. Autistic prints every digit JavaScript gives it.</li>
+      <li><b>Switch Precision.</b> Meme rounds to 2 decimals. Degen prints every digit JavaScript gives it.</li>
       <li><b>Open the Bank tab.</b> Financial sites are blocked, so their dollars stay dollars.</li>
       <li><b>Restore USD</b> to put back the page's original text, character for character.</li>
     </ul>
@@ -176,7 +176,7 @@ Not touched: CA$100, €100, -$100, $1,23 and the ticker 1.002 $SOL.</textarea>
       <li class="step">
         <span class="step-n">1</span>
         <h3>Detect</h3>
-        <p>A strict pattern finds <code>$5</code>, <code>$1,299.99</code>, <code>US$49</code>, <code>USD 49</code> and <code>49 USD</code>. It skips anything it can't be sure about, like <code>CA$</code>, negatives, broken grouping and <code>$10abc</code>.</p>
+        <p>A strict pattern finds <code>$5</code>, <code>$1,299.99</code>, <code>US$49</code>, <code>USD 49</code>, <code>49 USD</code>, <code>$2.5M</code> and prices split across several elements. It skips anything it can't be sure about, like <code>CA$</code>, <code>$49 CAD</code>, negatives, broken grouping and <code>$10abc</code>.</p>
         <span class="file">content/detector.js</span>
       </li>
       <li class="step">
@@ -188,7 +188,7 @@ Not touched: CA$100, €100, -$100, $1,23 and the ticker 1.002 $SOL.</textarea>
       <li class="step">
         <span class="step-n">3</span>
         <h3>Replace</h3>
-        <p>Each amount gets wrapped in its own small inline span. Parent <code>innerHTML</code>, form values and the page's own JavaScript are never changed, so links and listeners keep working.</p>
+        <p>Each amount is shown in its own small inline span. The page's elements and text nodes stay where they are, and form values are never changed, so links, listeners and frameworks keep working.</p>
         <span class="file">content/converter.js</span>
       </li>
       <li class="step">
@@ -252,9 +252,11 @@ Not touched: CA$100, €100, -$100, $1,23 and the ticker 1.002 $SOL.</textarea>
 
   <!-- The extension's engine expects chrome.runtime.getURL. Point it at this site's copy of the logo. -->
   <script>globalThis.chrome = {runtime: {getURL: path => path}};</script>
-  <script src="engine/detector.js"></script>
   <script src="engine/formatting.js"></script>
+  <script src="engine/detector.js"></script>
+  <script src="engine/scanner.js"></script>
   <script src="engine/converter.js"></script>
+  <script src="engine/observer.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
