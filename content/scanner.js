@@ -64,11 +64,48 @@
     const parent = element.parentElement;
     return parent && parent.childElementCount <= 12 ? [...parent.children].filter(other => other !== element) : [];
   };
+  // The numbers a person would read in element, with converted prices counted as their original USD.
+  // Points and commas are dropped, so "$14" + superscript "97" equals "$14.97".
+  function amounts(element) {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, node =>
+      node.parentElement?.closest(MARKER) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
+    let text = '';
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.nodeType === 3) text += node.data;
+      else if (node.matches(MARKER)) text += node.dataset.originalUsd;
+    }
+    return text.replace(/(?<=\d)[.,](?=\d)/g, '').match(/\d+/g) || [];
+  }
+  // Does the spoken text say every number the drawn text shows?
+  function covers(spoken, drawn) {
+    const shown = amounts(drawn);
+    if (!shown.length) return false;
+    const said = new Set(amounts(spoken));
+    return shown.every(number => said.has(number));
+  }
   // Stores often pair a styled copy of a price (aria-hidden) with a spoken copy (visually hidden).
-  const hasSpokenTwin = element => element.matches('.a-price > *') ||
-    siblings(element).some(other => /\d/.test(other.textContent) && (clipped(other) || seeThrough(other)));
-  const hasStyledTwin = element =>
-    siblings(element).some(other => other.getAttribute('aria-hidden') === 'true' && /\d/.test(other.textContent));
+  // The two are usually siblings. Airbnb wraps the drawn half a few levels deeper, and there the
+  // numbers must agree too, since a neighbour further out may belong to something else.
+  const WRAPPERS = 3;
+  function hasSpokenTwin(element) {
+    if (element.matches('.a-price > *') ||
+      siblings(element).some(other => /\d/.test(other.textContent) && (clipped(other) || seeThrough(other)))) return true;
+    let wrapper = element.parentElement;
+    for (let level = 0; level < WRAPPERS && wrapper && PASSIVE.has(wrapper.localName); level++, wrapper = wrapper.parentElement) {
+      if (siblings(wrapper).some(other => covers(other, element) && (clipped(other) || seeThrough(other)))) return true;
+    }
+    return false;
+  }
+  function hasStyledTwin(element) {
+    const nearby = siblings(element);
+    if (nearby.some(other => other.getAttribute('aria-hidden') === 'true' && /\d/.test(other.textContent))) return true;
+    return nearby.some(other => [...other.querySelectorAll('[aria-hidden="true"]')].some(drawn => {
+      let wrapper = drawn.parentElement;
+      for (let level = 1; level < WRAPPERS && wrapper !== other; level++) wrapper = wrapper.parentElement;
+      return wrapper === other && covers(element, drawn);
+    }));
+  }
   // Dialog libraries mark whole page regions aria-hidden while they are still on screen, which says
   // nothing about the prices inside them.
   const isPageRegion = element =>
