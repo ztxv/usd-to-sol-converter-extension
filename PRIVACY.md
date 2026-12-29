@@ -1,6 +1,6 @@
 # SOLify privacy policy
 
-This policy covers the SOLify browser extension, version 1.5.0.
+This policy covers the SOLify browser extension, version 1.5.0 and later.
 
 **SOLify does not collect your data.** It has no account, analytics, telemetry, advertising or server of its own, and it runs no remote code.
 
