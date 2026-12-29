@@ -9,6 +9,7 @@
 - `USD 45 284` and `$25 000`, written with a space between thousands, are no longer converted as `$45` and `$25`.
 - Temu's current prices, drawn in pieces with the `$` hidden from screen readers a second time, are converted.
 - Airbnb's prices, whose screen-reader copy sits further out in the markup, are converted.
+- Prices shown in clickable cards and price-details buttons are converted. Buttons that pay, buy or pick an amount stay in USD.
 - Amazon's truncated labels, such as "Under $30,000" on the home page, are converted where they are drawn.
 - A logo image that fails to load no longer undoes the price next to it.
 

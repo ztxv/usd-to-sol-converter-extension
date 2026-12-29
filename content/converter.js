@@ -172,8 +172,9 @@
   }
   // Undo conversions that have since become off limits, for example because a region turned editable.
   function restoreUnsafe(root) {
-    if (!records.size || root.nodeType !== 1) return;
-    for (const span of (root.closest('form') || root).querySelectorAll(SolifyScanner.MARKER)) {
+    if (root.nodeType === 3) root = root.parentElement; // a button's label may have changed
+    if (!records.size || root?.nodeType !== 1) return;
+    for (const span of (root.closest('form') || root.closest('button') || root).querySelectorAll(SolifyScanner.MARKER)) {
       const record = owners.get(span);
       if (record && record.parts.some(part => SolifyScanner.blocked(part.node))) release(record);
     }

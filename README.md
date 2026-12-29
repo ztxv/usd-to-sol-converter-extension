@@ -154,7 +154,7 @@ The full policy is in [PRIVACY.md](PRIVACY.md).
 
 - **Financial sites.** A built-in list of about 110 banks, credit unions, brokers, exchanges, wallets, payment, tax, payroll and credit services, including their subdomains, plus hosts that are plainly banks (`*.bank`, `onlinebanking.*`).
 - **Checkout and payment pages.** Hosts such as `checkout.` or `pay.`, paths such as `/checkout` or `/billing`, and any form that asks for a card number.
-- **Anything you type into or act on.** Form fields, editable text, buttons and menus keep their USD text.
+- **Anything you type into or act on.** Form fields, editable text, menus, and buttons that pay, buy, add to cart or pick an amount keep their USD text. A button that only shows a price, such as a clickable room card, is converted.
 
 These can't be overridden from the popup. No list is complete, so use **This site** to switch off anywhere else you'd rather not convert.
 
@@ -256,7 +256,7 @@ Not every price on every site is converted. When SOLify can't be sure, it leaves
 
 - Frames, closed shadow roots, canvas, images, SVG text, PDFs, text drawn by CSS, and Chrome's internal and Web Store pages.
 - A shadow root that a page attaches to an element *after* SOLify has scanned it (some lazily loaded web components) until that element is scanned again.
-- Buttons, menus, form fields, editable text and code.
+- Menus, form fields, editable text, code, and buttons that act on an amount ("Pay $49").
 
 **Deliberately skipped:**
 

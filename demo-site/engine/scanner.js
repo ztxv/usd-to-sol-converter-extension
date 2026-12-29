@@ -5,7 +5,7 @@
   const XHTML = 'http://www.w3.org/1999/xhtml';
   // Never converted: form controls, anything editable, code, math, and hidden content.
   const UNSAFE = 'script,style,noscript,template,textarea,input,select,option,code,pre,kbd,samp,' +
-    'svg,math,canvas,iframe,object,embed,title,head,button,[role="textbox"],[role="spinbutton"],' +
+    'svg,math,canvas,iframe,object,embed,title,head,[role="textbox"],[role="spinbutton"],' +
     // Not [inert]: that only switches off interaction, and the text behind a dialog stays on screen.
     '[contenteditable]:not([contenteditable="false"]),[hidden],.a-price > .a-offscreen,' +
     // A price widget that contains controls is left alone as a whole.
@@ -24,22 +24,45 @@
 
   const elementOf = node => node.nodeType === 1 ? node : node.parentElement || node.parentNode?.host || null;
 
+  // A button that spends, commits or picks an amount keeps the site's own wording. One that only shows
+  // a price, such as a clickable room card or a price that opens its breakdown, is read like other text.
+  const ACTION = '(?:pay|buy|purchase|order|check ?out|donate|give|tip|subscribe|upgrade|bid|offer|send|transfer|' +
+    'deposit|withdraw|sell|trade|swap|invest|bet|add|confirm|submit|place|book|reserve|rent|continue|redeem|unlock|get)(?![a-z])';
+  const ACTION_FIRST = new RegExp(String.raw`^\W*${ACTION}`, 'i');
+  const ACTION_ANYWHERE = new RegExp(`(?<![a-z])${ACTION}`, 'i');
+  const CHOICE = '[aria-pressed],[aria-checked],[aria-selected],[role="radio"],[role="option"],[role="switch"],[role^="menuitem"]';
+  const SHORT_LABEL = 40; // past this it is a card, where such a word may just be part of a description
+  function acts(button) {
+    if ((button.form && button.type === 'submit') || button.matches(CHOICE)) return true;
+    const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+    let label = '';
+    while (walker.nextNode()) label += walker.currentNode.data + ' ';
+    return [label, button.getAttribute('aria-label') || ''].some(words => {
+      words = words.replace(/\s+/g, ' ').trim();
+      return (words.length > SHORT_LABEL ? ACTION_FIRST : ACTION_ANYWHERE).test(words);
+    });
+  }
+
   // Structural reasons to stay out, checked through any open shadow roots.
-  function blocked(node, forms) {
+  // seen: a Map that remembers the answer for each form and button while a batch is read.
+  function blocked(node, seen) {
+    const check = (element, test) => {
+      let answer = seen?.get(element);
+      if (answer === undefined) {
+        answer = test(element);
+        seen?.set(element, answer);
+      }
+      return answer;
+    };
     let element = elementOf(node);
     if (!element || element.namespaceURI !== XHTML) return true;
     for (; element; element = element.getRootNode().host) {
       if (element.isContentEditable || element.closest(UNSAFE) || element.closest(MARKER)) return true;
       // A form that asks for a card number is a payment form.
       const form = element.closest('form');
-      if (form) {
-        let paying = forms?.get(form);
-        if (paying === undefined) {
-          paying = Boolean(form.querySelector(CARD_FIELDS));
-          forms?.set(form, paying);
-        }
-        if (paying) return true;
-      }
+      if (form && check(form, () => Boolean(form.querySelector(CARD_FIELDS)))) return true;
+      const button = element.closest('button');
+      if (button && check(button, acts)) return true;
     }
     return false;
   }

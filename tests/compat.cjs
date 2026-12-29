@@ -110,7 +110,7 @@ const unrelated = {
   'country code in its own element': '<p><span>CA</span><span>$100</span></p>',
   'currency code in the next element': '<p><span>$100</span> <span>CAD</span></p>',
   'split price in editable text': '<div contenteditable="true"><span>$</span><span>19</span><sup>99</sup></div>',
-  'prices in buttons, options and inputs': '<button>$<b>10</b></button><select><option>$10</option></select><input value="$10"><textarea>$10</textarea>',
+  'prices in options and inputs': '<select><option>$10</option></select><input value="$10"><textarea>$10</textarea>',
   'code viewers and rendered math': '<div class="blob-code">echo $1 $2</div><div class="monaco-editor"><span>$1</span></div><span class="katex">$1</span><div role="code">$5</div>',
   'payment form with a card field': '<form><p>Total: $49.99</p><p><span>$</span><span>5</span></p><input autocomplete="cc-number"></form>',
   'decorative copy hidden from assistive technology': '<span aria-hidden="true">$99</span>',
@@ -700,6 +700,32 @@ test('the spoken copy still stays in USD when it is read again after its drawn h
 });
 test('a wrapped aria-hidden price whose spoken neighbour names another amount stays in USD', async () => {
   await untouched(stay('$693', 'Rated 5 out of 5'));
+});
+
+// Airbnb's room cards and its "From $547" are buttons that only show a price.
+test('a price shown in a clickable card or a price-details button is converted', async () => {
+  await roundTrip(`<button type="button"><div>Double queen</div><div>2 double beds, 4 guests, 420 sq ft</div>${stay('$606', '$606 for 2 nights')}</button>`,
+    'Double queen2 double beds, 4 guests, 420 sq ft6.060 SOL for 2 nights$606 for 2 nights');
+  await roundTrip('<button type="button">From <u>$547</u></button>', 'From 5.470 SOL');
+  await roundTrip('<form><button type="button">From $<b>10</b></button></form>', 'From 0.1000 SOL');
+});
+test('buttons that spend, commit or pick an amount stay in USD', async () => {
+  await untouched('<button>Pay $49.99</button><button><span>$4.99</span><span>Buy</span></button><button aria-label="Place order">$20</button>' +
+    '<form><button>Total $30</button></form><button aria-pressed="false">$25</button><button role="radio" aria-checked="true">$50</button>' +
+    '<button><b>Add to cart</b> <span>Two pack of large running shoes, now only $80</span></button>');
+});
+test('a price goes back to USD when its button turns into a pay button', async () => {
+  await load('<button type="button"><b id="verb">Total</b> <span>$20</span></button>');
+  await until(() => text('#t'), 'Total 0.2000 SOL');
+  await page.evaluate(() => { document.querySelector('#verb').firstChild.data = 'Pay'; });
+  await until(() => text('#t'), 'Pay $20');
+});
+
+test('a price goes back to USD when its form starts asking for a card number', async () => {
+  await load('<form id="f"><p>Total $20</p></form>');
+  await until(() => text('#t'), 'Total 0.2000 SOL');
+  await page.evaluate(() => { document.querySelector('#f').insertAdjacentHTML('beforeend', '<input autocomplete="cc-number">'); });
+  await until(() => text('#t'), 'Total $20');
 });
 
 // Amazon's truncated labels: the full copy is still in place but transparent, and the cut copy is drawn.
