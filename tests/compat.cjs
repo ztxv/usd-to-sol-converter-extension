@@ -682,6 +682,26 @@ test('nested aria-hidden without a spoken copy stays in USD', async () => {
   await untouched(`${spoken}<div><div aria-hidden="true"><span class="sr">$6.26</span>${drawn}</div></div>`);
 });
 
+// Airbnb: the drawn price sits a wrapper deeper than its spoken copy, and is marked aria-hidden twice.
+const stay = (drawnPrice, spokenText) => `${spoken}<div><span style="display:flex"><div><div aria-hidden="true">` +
+  `<span aria-hidden="true">${drawnPrice}</span>&nbsp;</div></div><div aria-hidden="true"><span>for 2 nights</span></div>` +
+  `<span class="sr">${spokenText}</span></span></div>`;
+test('a drawn price wrapped deeper than its spoken copy is converted, and the spoken copy stays', async () => {
+  await roundTrip(stay('$693', '$693 for 2 nights'), '6.930 SOL for 2 nights$693 for 2 nights');
+  await roundTrip(stay('<s>$1,800</s> $1,694', '$1,694 for 2 nights, originally $1,800'),
+    '18.000 SOL 16.940 SOL for 2 nights$1,694 for 2 nights, originally $1,800');
+});
+test('the spoken copy still stays in USD when it is read again after its drawn half converted', async () => {
+  await load(stay('$693', '$693 for 2 nights'));
+  await until(() => text('#t'), '6.930 SOL for 2 nights$693 for 2 nights');
+  await page.evaluate(() => { document.querySelector('.sr').textContent = '$693 for 2 nights total'; });
+  await page.waitForTimeout(200);
+  assert.equal(await text('#t'), '6.930 SOL for 2 nights$693 for 2 nights total');
+});
+test('a wrapped aria-hidden price whose spoken neighbour names another amount stays in USD', async () => {
+  await untouched(stay('$693', 'Rated 5 out of 5'));
+});
+
 // Amazon's truncated labels: the full copy is still in place but transparent, and the cut copy is drawn.
 const truncated = '<style>.cut-box{display:inline-block;position:relative}.full{position:absolute;left:0;top:0;opacity:0}</style>';
 test('the drawn half of a truncated label is converted, not the transparent copy', async () => {
