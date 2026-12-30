@@ -325,7 +325,7 @@ test('display and precision changes apply to split prices', async () => {
   await until(() => text('#t'), '0.20 $SOL');
   await on({displayStyle: 'logo', precisionMode: 'degen'});
   await until(() => text('#t'), String(19.99 / 100) + ' SOL');
-  assert.equal(await page.locator('#t img').count(), 1);
+  assert.equal(await page.locator('#t [data-solified] > [aria-hidden]').count(), 1);
 });
 
 // ---------------------------------------------------------------- changes after conversion
@@ -474,12 +474,12 @@ test('an expired quote is replaced, or the page returns to USD', async () => {
   }
 });
 test('aggressive page CSS cannot reshape the converted price', async () => {
-  await load('<style>span{display:block!important;padding:30px;margin:20px;background:red;font-size:40px}img{width:100%;padding:10px}</style><p style="font-size:14px">Cost $5 today</p>',
+  await load('<style>span{display:block!important;padding:30px;margin:20px;background:red;font-size:40px}span span{width:100%;padding:10px;background:none!important}</style><p style="font-size:14px">Cost $5 today</p>',
     {settings: {displayStyle: 'logo'}});
   await until(() => page.locator('#t [data-solified]').count(), 1);
   const look = await page.locator('#t [data-solified]').evaluate(span => {
     const style = getComputedStyle(span);
-    const img = span.querySelector('img').getBoundingClientRect();
+    const img = span.firstChild.getBoundingClientRect();
     return {display: style.display, padding: style.paddingTop, size: style.fontSize, logo: Math.round(img.width)};
   });
   assert.deepEqual(look, {display: 'inline', padding: '0px', size: '14px', logo: 14});
@@ -677,18 +677,17 @@ test('a page that re-saves converted text unchanged does not undo it', async () 
   await until(() => text('#x'), 'Only $19.99 today');
   assert.equal(await text('#y'), 'Was $5, now $3.');
 });
-test('a logo that fails to load leaves the price converted', async () => {
-  await load('<p id="x">Only $19.99 today</p>', {enabled: false});
+test('the logo is drawn without loading anything, whatever the page forbids', async () => {
+  await load('<meta http-equiv="Content-Security-Policy" content="img-src \'none\'; style-src \'none\'"><p id="x" style="font-size:20px">Only $19.99 today</p>', {enabled: false});
   await on({displayStyle: 'logo'});
-  await page.waitForFunction(() => document.querySelector('#x [data-solified] img'));
-  await page.evaluate(() => {
-    window.first = document.querySelector('#x [data-solified]');
-    first.querySelector('img').dispatchEvent(new Event('error'));
+  await until(() => text('#x'), 'Only 0.1999 SOL today');
+  const logo = await page.locator('#x [data-solified] > [aria-hidden]').evaluate(el => {
+    const {width, height} = el.getBoundingClientRect(), style = getComputedStyle(el);
+    return [Math.round(width), Math.round(height), style.backgroundImage.includes('gradient'), style.clipPath.startsWith('polygon')];
   });
-  await page.waitForTimeout(300);
-  assert.equal(await page.evaluate(() => first.isConnected), true, 'not undone and redone');
-  assert.equal(await page.locator('#x img:visible').count(), 0, 'no broken icon');
-  assert.equal(await text('#x'), 'Only 0.1999 SOL today');
+  assert.deepEqual(logo.slice(2), [true, true]);
+  assert.ok(logo[0] > 10 && logo[1] > 8);
+  assert.equal(await page.locator('#x img').count(), 0);
 });
 
 // Temu: a spoken copy, then the drawn price with its "$" marked aria-hidden a second time.
@@ -768,17 +767,17 @@ test('live prices never show a frame in USD, even when they repeat', async () =>
   assert.equal(flashes, 0);
   await until(() => text('#x'), '0.05000 SOL');
 });
-// Home Depot (December 2026), in a browser where something reacts to every new image.
+// Home Depot (December 2026), in a browser where something reacts to SOLify's logo.
 for (const [what, meddle] of Object.entries({
   'removes the logo': 'img.remove()',
-  'wraps the logo': 'if (!img.closest("i")) { const i = document.createElement("i"); img.replaceWith(i); i.append(img); }',
+  'wraps the logo': 'if (img.parentNode.localName !== "i") { const i = document.createElement("i"); img.replaceWith(i); i.append(img); }',
   'adds an overlay beside the logo': 'if (!img.nextElementSibling) img.after(document.createElement("i"))',
   'adds a badge with text': 'if (!img.nextElementSibling) img.after(Object.assign(document.createElement("i"), {textContent: "ad"}))'
 })) {
   test(`a script that ${what} does not undo the price`, async () => {
     await load(`<p id="x">Save $6.00</p><p id="y"><span>$</span><span>15</span><sup>87</sup></p><script>
       window.met = 0;
-      new MutationObserver(() => setTimeout(() => { for (const img of document.querySelectorAll('#t [data-solified] img')) { met++; ${meddle}; } }, 5))
+      new MutationObserver(() => setTimeout(() => { for (const img of document.querySelectorAll('#t [data-solified] > [aria-hidden]')) { met++; ${meddle}; } }, 5))
         .observe(document.getElementById('t'), {subtree: true, childList: true});</script>`, {enabled: false});
     await on({displayStyle: 'logo'});
     await page.waitForFunction(() => document.querySelectorAll('#t [data-solified]').length === 2);

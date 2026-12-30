@@ -147,7 +147,6 @@ If both providers fail, SOLify keeps using a quote less than 15 minutes old and 
 | `activeTab` | Reads the current hostname while the popup is open. No broad `tabs` permission. |
 | Site access (`http://*/*`, `https://*/*`) | Needed to change price text on normal websites. Chrome shows a broad-access warning for this. |
 | `api.coinbase.com`, `api.kraken.com` | Price requests from the service worker. |
-| Web-accessible `assets/solana.svg` | The bundled inline logo. |
 
 The full policy is in [PRIVACY.md](PRIVACY.md).
 

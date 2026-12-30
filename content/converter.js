@@ -6,13 +6,23 @@
 (() => {
   const records = new Set();
   const owners = new Map(); // part, span or extra text node -> record
-  const rendered = new WeakMap(); // span -> {match, text, label}
+  const rendered = new WeakMap(); // span -> {match, text, label, logo}
   // Page stylesheets that restyle every span or image must not reshape the price.
   const important = rules => rules.map(rule => rule + '!important').join(';');
   const BOX = ['margin:0', 'padding:0', 'border:0', 'background:none', 'box-shadow:none', 'float:none', 'position:static'];
   const SPAN_STYLE = important(['display:inline', 'white-space:nowrap', 'font:inherit', 'color:inherit', ...BOX]);
-  const IMAGE_STYLE = important([...BOX, 'display:inline-block', 'width:1em', 'height:.8em', 'min-width:0',
-    'max-width:none', 'margin:0 .28em 0 0', 'vertical-align:baseline']);
+  // assets/solana.svg drawn as one clipped gradient. An <img> would be a file that sites and blockers can
+  // recognise and remove (Home Depot, in some browsers), and that any site could look for.
+  const BAR = [[64.6, 3.8], [68.8, 1], [73.7, 0], [391.3, 0], [394.8, 1], [397, 3.7], [397.4, 7.5], [395.8, 11], [333.1, 73.9],
+    [328.9, 76.6], [324, 77.6], [6.4, 77.6], [2.9, 76.6], [.7, 73.8], [.3, 70.1], [1.9, 66.6], [64.6, 3.8]];
+  const bar = (top, mirrored) => BAR.map(([x, y]) => [mirrored ? 397.7 - x : x, top + y]);
+  const [first, middle, last] = [bar(0), bar(116.3, true), bar(234.1)];
+  const OUTLINE = [...first, ...middle, ...last, middle[0], first[0]] // back the way it came, so the bars stay apart
+    .map(([x, y]) => `${(x / 3.977).toFixed(1)}% ${(y / 3.117).toFixed(1)}%`).join(',');
+  const LOGO_STYLE = important([...BOX, 'display:inline-block', 'font-size:inherit', 'width:1em', 'height:.784em', 'min-width:0', 'max-width:none',
+    'min-height:0', 'margin:0 .28em 0 0', 'vertical-align:baseline', 'opacity:1', 'visibility:inherit',
+    'background:linear-gradient(212deg,#00ffa3 5%,#9945ff 95%)', `clip-path:polygon(${OUTLINE})`,
+    'forced-color-adjust:none', 'print-color-adjust:exact']);
 
   function render(span, rate, settings) {
     const data = rendered.get(span);
@@ -20,15 +30,10 @@
     if (label === null) return false;
     span.replaceChildren();
     if (settings.displayStyle === 'logo') {
-      const img = document.createElement('img');
-      img.alt = '';
-      img.setAttribute('aria-hidden', 'true');
-      img.style.cssText = IMAGE_STYLE;
-      // A page that blocks the image keeps the text, without a broken icon. Hidden rather than removed:
-      // removing it would look like the page changing the price.
-      img.addEventListener('error', () => img.style.setProperty('display', 'none', 'important'), {once: true});
-      img.src = chrome.runtime.getURL('assets/solana.svg');
-      span.append(img);
+      data.logo = document.createElement('span');
+      data.logo.setAttribute('aria-hidden', 'true');
+      data.logo.style.cssText = LOGO_STYLE;
+      span.append(data.logo);
     }
     data.label = document.createTextNode(label);
     span.append(data.label);
@@ -186,7 +191,7 @@
       owners.delete(span);
       const data = rendered.get(span);
       if (!speaks(span)) {
-        for (const img of span.querySelectorAll('img')) img.remove();
+        data.logo?.remove();
         span.replaceWith(...span.childNodes);
       } else if (replaced) span.replaceWith(data.match.original);
       else span.remove();

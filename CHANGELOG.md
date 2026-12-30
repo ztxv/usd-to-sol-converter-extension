@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.6
+
+### Fixed
+
+- The logo shows again where a site, blocker or other extension removes images it doesn't know, such as Home Depot in some browsers. It is now drawn with CSS instead of loaded as an image.
+
+### Changed
+
+- SOLify no longer exposes any of its files to websites.
+
 ## 1.5.5
 
 ### Fixed
