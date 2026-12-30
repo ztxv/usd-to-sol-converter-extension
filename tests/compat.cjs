@@ -860,7 +860,12 @@ test('after an extension reload Firefox hands open pages to the new copy', {skip
     await own.settings({enabled: true, displayStyle: 'clean'});
     await own.goto(tab, '<p>Was $5, now <span>$</span><span>19</span><span>.99</span></p>');
     await shows('Was 0.05000 SOL, now 0.1999 SOL');
-    await own.worker.evaluate(() => chrome.runtime.reload()).catch(() => {});
+    await own.worker.evaluate(() => { globalThis.outgoing = true; chrome.runtime.reload(); }).catch(() => {});
+    // The old background page can still answer for a moment.
+    for (let i = 0; !await own.worker.evaluate(() => !globalThis.outgoing).catch(() => false); i++) {
+      assert.ok(i < 100, 'the new copy starts');
+      await tab.waitForTimeout(50);
+    }
     await own.settings({enabled: true, displayStyle: 'ticker'});
     await shows('Was 0.05000 $SOL, now 0.1999 $SOL');
     await tab.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<p>New $7</p>'));
