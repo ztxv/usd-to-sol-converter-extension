@@ -9,7 +9,8 @@
   };
   const BATCH = 100; // text nodes read together before any is written
   const BUDGET = 12; // milliseconds of work before yielding to the page
-  const ROUNDS = 5; // times the same price may be undone within 10 s before SOLify backs off
+  const ROUNDS = 5; // times the same price may be undone in quick succession before SOLify backs off
+  const QUICK = 300; // milliseconds. Slower than this is a live price that happens to repeat.
   const QUIET = 500; // milliseconds
   const TRIES = 6;
   const DANGLING = /(?:\$|usd)\s*$/i;
@@ -32,7 +33,23 @@
     const edited = new Set(); // where something changed, to re-check the prices on either side
     const freed = new Set(); // converted text the page has moved or rewritten, to read once undone
     const shadows = new Set();
-    const mutations = new MutationObserver(list => { ingest(list); schedule(); });
+    let rested = 0;
+    // A page that rewrites a converted price is answered before the browser draws the change, so live
+    // prices don't flash in USD. At once if it can be, but not twice in a row: a script that answers back
+    // would never let go. Then it is just before the next frame.
+    const mutations = new MutationObserver(list => {
+      const rewritten = replaces(list);
+      ingest(list);
+      schedule();
+      if (!rewritten && !changed.size) return;
+      if (performance.now() >= rested) early();
+      else requestAnimationFrame(early);
+    });
+    function early() {
+      if (timer === null) return;
+      clearTimeout(timer);
+      flush();
+    }
     // Prices inside closed menus, tabs and dialogs are converted when they come on screen.
     const appearances = new IntersectionObserver(entries => {
       for (const entry of entries) if (entry.isIntersecting) roots.add(entry.target);
@@ -81,6 +98,7 @@
       const twoDigits = /^\s*\d{2}\s*$/.test(text);
       if (LATE_CODE.test(text) || (twoDigits && scanner.raised(ours, theirs))) return where() !== 'apart';
       if (unitAfter.test(text) && !endsInUnit.test(price.dataset.originalUsd)) return where() !== 'apart';
+      if (/^\s*\.\d{2}\s*$/.test(ours.data)) return !/[.A-Za-z]/.test(price.dataset.originalUsd) && where() !== 'apart';
       // A one- or three-digit superscript is a footnote marker, not more of the number.
       const footnote = !twoDigits && /^\d/.test(text) && ours.parentElement.closest('sup');
       return LATE_AMOUNT.test(text) && !footnote && where() === 'touching';
@@ -190,6 +208,11 @@
         }
       }
     }
+    // Converted prices taken out and something put in their place.
+    function replaces(list) {
+      return list.length <= 50 && list.some(({removedNodes, addedNodes}) => addedNodes.length && [...removedNodes].some(node =>
+        converter.ownerOf(node) || (node.nodeType === 1 && node.querySelector(scanner.MARKER))));
+    }
     function schedule(delay = 32) {
       if (running && timer === null) timer = setTimeout(flush, delay);
     }
@@ -243,9 +266,10 @@
       const seen = history.get(element) || new Map();
       history.set(element, seen);
       let entry = seen.get(key);
-      if (!entry) seen.set(key, entry = {since: now, count: 0, tries: 0, timer: null});
+      if (!entry) seen.set(key, entry = {last: now, count: 0, tries: 0, timer: null});
       if (entry.timer === null && entry.tries <= TRIES) {
-        if (now - entry.since > 10_000) Object.assign(entry, {since: now, count: 0});
+        if (now - entry.last > QUICK) entry.count = 0;
+        entry.last = now;
         if (++entry.count <= ROUNDS) return false;
         entry.tries++;
       }
@@ -254,7 +278,7 @@
       clearTimeout(entry.timer);
       const current = history;
       entry.timer = setTimeout(() => {
-        Object.assign(entry, {since: performance.now(), count: 0, timer: null});
+        Object.assign(entry, {last: performance.now(), count: 0, timer: null});
         if (!running || current !== history || !element.isConnected) return;
         roots.add(element);
         schedule();
@@ -290,6 +314,7 @@
     function flush() {
       timer = null;
       if (!running || !allowed()) return;
+      const began = performance.now();
       try {
         ingest(mutations.takeRecords());
         settle();
@@ -313,6 +338,8 @@
       } finally {
         // Everything recorded since takeRecords() above is SOLify's own work.
         mutations.takeRecords();
+        const ended = performance.now();
+        rested = ended + Math.max(12, 2 * (ended - began));
         if (queue.size || roots.size || edited.size || freed.size) schedule(queue.size ? 0 : 32);
       }
     }

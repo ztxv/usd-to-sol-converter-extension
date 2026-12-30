@@ -1,6 +1,6 @@
 // Decides what on the page is a price. This file reads the DOM and never writes it.
 (() => {
-  const {detect, marker, unitAfter, endsInUnit} = globalThis.SolifyDetector;
+  const {detect, marker, unitAfter, endsInUnit, nameBefore} = globalThis.SolifyDetector;
   const MARKER = '[data-solified="true"]';
   const XHTML = 'http://www.w3.org/1999/xhtml';
   // Never converted: form controls, anything editable, code, math, and hidden content.
@@ -208,6 +208,12 @@
     getComputedStyle(node.parentElement).verticalAlign === 'sub';
 
   const JOINT = /^\s*[.,]\s*$/;
+  // ".99" in a node of its own can only be the cents of the number before it, even after a blank.
+  const CENTS = /^\s*\.\d{2}\s*$/;
+  // Is the amount at offset in this node labelled as another country's dollars by the text before it?
+  // Wherever that sits on screen: a label is often at the far end of its row.
+  const labelled = (node, offset, original) => original.startsWith('$') && !/usd$/i.test(original) &&
+    !node.data.slice(0, offset).trim() && nameBefore.test(neighbor(node, 'previousSibling')?.node.data || '');
   // Does the text next door change what this match says? ".99" or "M" after it, "CA" before it.
   function continues(node, side, match) {
     const next = neighbor(node, side);
@@ -218,6 +224,7 @@
       // Digits before "299 USD" may be the rest of the number. Before "US$299" they can't be.
       const pattern = dollar ? /(?:^|[^A-Za-z])(?:CAD|AUD|NZD|HKD|SGD|CA|AU|NZ|HK|MX|C|A|R|NT)\s*$/
         : /^\d/.test(match.original) ? /\d[.,]?\s*$/ : null;
+      if (dollar && !/usd$/i.test(match.original) && nameBefore.test(text)) return true;
       if (!pattern?.test(text) || placement(next.node, node) === 'apart') return false;
       // Digits that already end a price of their own are spoken for, except before a thousands group.
       return dollar || /^\d{3}(?!\d)/.test(match.original) || detect(text).at(-1)?.end !== text.trimEnd().length;
@@ -234,6 +241,7 @@
     if (unitAfter.test(text) && !endsInUnit.test(match.original)) return placement(node, next.node) !== 'apart';
     const twoDigits = /^\s*\d{2}\s*$/.test(text);
     if (twoDigits && raised(next.node, node)) return placement(node, next.node) !== 'apart';
+    if (CENTS.test(text) && !/[.A-Za-z]/.test(match.original)) return placement(node, next.node) !== 'apart';
     if (next.spaced || !/^(?:[.,]?\d|[-–]\d|(?:bn|[KkMBT])(?![A-Za-z]))/.test(text)) return false;
     // A one- or three-digit superscript is a footnote marker.
     if (/^\d/.test(text) && !twoDigits && next.node.parentElement?.closest('sup')) return false;
@@ -318,6 +326,12 @@
           add(data.slice(from), piece, from);
           previous = piece;
           return;
+        } else if (CENTS.test(data) && /\$\s*[\d,]*\d$/.test(before)) {
+          while (/\s$/.test(text)) { text = text.slice(0, -1); map.pop(); }
+          const from = data.search(/\S/);
+          add(data.slice(from), piece, from);
+          previous = piece;
+          return;
         } else if (!spaced && where === 'spaced') add(' ');
         // A word in an element of its own before the "$", as in "Now" + "$" + "199". Shorter ones may be "CA$".
         else if (!spaced && /[A-Za-z]{3}$/.test(before) && /^\$/.test(data)) add(' ');
@@ -367,6 +381,7 @@
         const from = map[first], to = map[last];
         if (from.piece === to.piece || origin < from.piece.index || origin > to.piece.index) continue;
         if (/^usd/i.test(match.original) && claimed(pieces, from)) continue;
+        if (labelled(from.piece.node, from.offset, match.original)) return null;
         const span = pieces.slice(from.piece.index, to.piece.index + 1);
         if (span.some(piece => blocked(piece.node, forms))) continue;
         // The number may carry on past this container.

@@ -64,7 +64,7 @@ It's for fun and display only. There's no wallet, no account and no trading. You
 | The `$2` in `$2 and $3 billion` or `$2 to 3 billion` | Left alone (may be billions too) |
 | `$19.99/month` `$49.99+` `From $9.99` | The amount is converted, the rest stays |
 | Split across elements: `$` + `19` + superscript `99` | Read as `$19.99` |
-| `CA$5` `A$5` `HK$5` `CAD 5` `$49 CAD` `$100 pesos` `$100 million CAD` `CA$10-$20` | Left alone (not US dollars) |
+| `CA$5` `A$5` `HK$5` `CAD 5` `$49 CAD` `$100 pesos` `$100 million CAD` `CA$10-$20` `Canadian Dollar: $5` | Left alone (not US dollars) |
 | `$SOL` `$BTC` `$5 USDC` `BTC/USD 97,000` | Left alone (tickers) |
 | `-$5` `$5m` `$10-$20m` `$5GB` `USD49` | Left alone (negative or ambiguous) |
 | `$1,23` `$1.299,99` `$1 299` (no-break space) | Left alone (not a US number format) |

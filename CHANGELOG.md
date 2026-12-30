@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.4
+
+### Fixed
+
+- Live prices, as on CoinMarketCap, no longer flash in USD each time they change.
+- A live price that keeps returning to the same value is no longer mistaken for a site fighting back.
+- Cents in an element of their own, such as `$ 63` + ` .99` at Lowe's, are part of the price instead of being left behind it.
+- Prices labelled "Australian Dollar", "Canadian Dollar" and so on are left alone.
+
 ## 1.5.3
 
 ### Fixed

@@ -733,6 +733,41 @@ test('CoinGecko: a price that counts its zeros in a subscript', async () => {
   await roundTrip('<td><span>$0.0<sub title="$0.000003065">5</sub>3065</span></td>', '0.0₇3065 SOL');
   await untouched('<p>CA$0.0<sub>5</sub>4346</p><p>$0.0<sub>5</sub></p>');
 });
+test('Lowe\'s: cents with their own point, after a blank', async () => {
+  const lowes = (dollars, cents) => `<div style="display:flex;font:700 32px Arial"><span>$</span> <span>${dollars}</span> <span style="font-size:14px">${cents}</span></div>`;
+  await roundTrip(lowes(63, '.99'), '0.6399 SOL');
+  await roundTrip(lowes('1,119', '.00') + '<p><span>$ 53</span> <sup> .44 </sup></p>', '11.190 SOL0.5344 SOL');
+  await untouched('<p>CA<span>$</span><span>63</span> <span>.99</span></p>');
+  await load('<p id="x"><span>$ 63</span> </p>');
+  await until(() => text('#x'), '0.6300 SOL');
+  await page.evaluate(() => x.insertAdjacentHTML('beforeend', '<sup> .99</sup>'));
+  await until(() => text('#x'), '0.6399 SOL');
+});
+test('CoinMarketCap: dollars labelled by name as another country\'s', async () => {
+  const pill = (name, price) => `<a href="#" style="display:flex"><span></span><div>Shiba Inu to ${name}</div><div style="width:200px"></div>${price}</a>`;
+  await untouched(pill('Australian Dollar', '$0.000004695') + pill('Canadian Dollar', '<b>$</b><b>5</b>') + '<p>Canadian dollars: $49</p>');
+  await roundTrip(pill('US Dollar', '$5') + '<p>1 Canadian Dollar = $0.72</p>', 'Shiba Inu to US Dollar0.05000 SOL1 Canadian Dollar = 0.007200 SOL');
+});
+test('live prices never show a frame in USD, even when they repeat', async () => {
+  await load('<p id="x">$5</p><p id="y"><b>$7</b></p>');
+  await until(() => text('#y'), '0.07000 SOL');
+  const flashes = await page.evaluate(() => new Promise(done => {
+    const own = x.firstChild;
+    let seen = 0, ticks = 0, live = true;
+    // Read right after each frame is drawn, which is what a person sees.
+    const drawn = new MessageChannel();
+    drawn.port1.onmessage = () => { if (/\$\d/.test(x.textContent + y.textContent)) seen++; };
+    const look = () => { drawn.port2.postMessage(0); if (live) requestAnimationFrame(look); };
+    requestAnimationFrame(look);
+    const timer = setInterval(() => {
+      own.data = ticks % 2 ? '$5' : '$6';
+      y.innerHTML = `<b>$${7 + ticks % 2}</b>`;
+      if (++ticks === 14) { clearInterval(timer); setTimeout(() => { live = false; done(seen); }, 100); }
+    }, 170);
+  }));
+  assert.equal(flashes, 0);
+  await until(() => text('#x'), '0.05000 SOL');
+});
 test('Zillow: a popup that is in place but invisible, then revealed by a stylesheet', async () => {
   await load('<style>.wait{visibility:hidden}</style><div id="pop" class="wait"><span>$195,000</span> <b><span>$</span><span>19</span><sup>99</sup></b></div>');
   await page.waitForTimeout(100);

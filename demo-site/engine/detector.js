@@ -36,6 +36,8 @@
   // "$49 CAD" and "$49 (CAD)", but not "$49 (CAD 68)", where CAD starts a second amount.
   const codeAfter = new RegExp(String.raw`^\+?\s*\(?(?:${otherCodes})(?![A-Za-z])(?!\s*\$?\s*\d)`);
   const wordsAfter = /^\+?\s*(?:(?:Canadian|Australian|New Zealand|Hong Kong|Singapore)\s+dollars?|(?:(?:Mexican|Argentine|Chilean|Colombian)\s+)?pesos?)\b/i;
+  // "Canadian Dollar: $49". Not "1 Canadian Dollar = $0.72", which gives its price in USD.
+  const nameBefore = /(?:Canadian|Australian|New Zealand|Hong Kong|Singapore|Taiwan) dollars?\s*[:(|]?\s*$/i;
   const tickerAfter = /^\s*\$?(?:SOL|BTC|ETH|USDC|USDT)(?![A-Za-z])/;
   // "$10-$20", "$5 to $10": the far end must be readable too, or "CAD" or "m" after it is being ignored.
   const toFarEnd = /^\s*(?:[-–—]|to(?=\s))\s*(?=\$\.?\d)/i;
@@ -87,7 +89,7 @@
 
       const bare = raw.startsWith('$') && !/usd$/i.test(raw);
       if (codeBefore.test(head)) continue;
-      if (bare && (!bareDollar || countryBefore.test(head) || codeAfter.test(rest) || wordsAfter.test(rest) || tickerAfter.test(rest))) continue;
+      if (bare && (!bareDollar || countryBefore.test(head) || nameBefore.test(text.slice(Math.max(0, start - 32), start)) || codeAfter.test(rest) || wordsAfter.test(rest) || tickerAfter.test(rest))) continue;
 
       let value;
       let top;
@@ -133,5 +135,5 @@
       return !later || match.usd >= Number(later[1].replaceAll(',', ''));
     });
   }
-  globalThis.SolifyDetector = {detect, marker, unitAfter, endsInUnit};
+  globalThis.SolifyDetector = {detect, marker, unitAfter, endsInUnit, nameBefore};
 })();
