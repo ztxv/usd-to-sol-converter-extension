@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>SOLify promo video</title>
+<style>
+  *{box-sizing:border-box;margin:0}
+  body{width:1920px;height:1080px;overflow:hidden;background:#101115;color:#eeeef5;font-family:Inter,sans-serif;-webkit-font-smoothing:antialiased;position:relative}
+  #stage,.scene,.fill{position:absolute;inset:0;overflow:hidden}
+
+  .at{position:absolute;left:0;top:0;transform-origin:0 0}
+  /* The world is grey until SOLify is on. The colours are those of the store images. */
+  #glow{background:radial-gradient(52% 66% at 100% 0,rgba(153,69,255,.42),transparent 72%),radial-gradient(46% 56% at 0 0,rgba(0,255,163,.2),transparent 72%),radial-gradient(60% 46% at 50% 112%,rgba(111,214,255,.14),transparent 72%)}
+  #grey{background:radial-gradient(70% 90% at 78% 40%,#24252b,transparent 75%)}
+  .cap{position:absolute;font-weight:800;letter-spacing:-.05em;line-height:1.02;white-space:nowrap}
+  .sol{background:linear-gradient(100deg,#00ffa3,#6fd6ff 50%,#b18cff);-webkit-background-clip:text;color:transparent;padding:.02em .06em .12em 0}
+  .word{display:inline-block;transform-origin:0 90%}
+  .window{position:absolute;border-radius:16px;overflow:hidden;box-shadow:0 0 0 1.5px #3b3549,0 30px 80px rgba(0,0,0,.55);background:#1b1a20;width:1000px}
+  .bar{height:42px;display:flex;align-items:center;gap:16px;padding:0 16px;font-size:14px;color:#d6d2de}
+  .bar div{display:flex;gap:7px}.bar div i{width:11px;height:11px;border-radius:50%;background:#ff5f57}.bar div i+i{background:#febc2e}.bar div i+i+i{background:#28c840}
+  .bar span{flex:1;background:#2a2832;border-radius:8px;padding:6px 12px}
+  .page{display:block;width:1000px;height:620px;overflow:hidden}
+  #switchcard{position:absolute;overflow:hidden;background:#101115;border-radius:46px;box-shadow:0 0 0 3px #4a4260,0 50px 140px rgba(0,0,0,.7)}
+  #ring{position:absolute;border-radius:50%;border:26px solid;border-image:none;border-color:#6fd6ff;box-shadow:0 0 90px #9945ff,inset 0 0 90px #00ffa3}
+  .popup{position:absolute;width:352px;background:#101115;border-radius:0 0 16px 16px;box-shadow:0 0 0 1px #4a4260,0 34px 90px rgba(0,0,0,.65),0 0 70px rgba(153,69,255,.3)}
+  .cursor{position:absolute;width:64px;height:64px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5))}
+  .row{position:absolute;left:120px;white-space:nowrap}
+  .row b{position:absolute;left:0;top:0;font-size:44px;font-weight:650;letter-spacing:-.02em;color:#a19dad}
+  .row span.num{position:absolute;left:190px;top:-6px;font-size:52px;font-weight:750;letter-spacing:-.035em}
+  .tag{position:absolute;width:1230px;height:236px;transform-origin:118px 118px}
+  .tag svg{position:absolute;inset:0;overflow:visible}.tag b{position:absolute;left:222px;top:36px;font-size:134px;line-height:1.2;font-weight:800;letter-spacing:-.05em;color:#04040f;white-space:nowrap}
+</style>
+<body><div id="stage">
+  <div class="fill" id="grey"></div><div class="fill" id="glow"></div>
+  <div class="scene" id="web"><div class="fill" id="crop"><div class="at" id="world"></div></div><div class="fill" id="scrim"></div></div>
+  <div class="scene" id="s1"><div class="cap" style="left:112px;top:388px;font-size:148px"><span class="word">You think</span><br><span class="word">in <span class="sol">SOL.</span></span></div></div>
+  <div class="scene" id="s2"><div class="cap" style="left:112px;top:396px;font-size:136px"><span class="word">The internet</span><br><span class="word">doesn&rsquo;t.</span></div></div>
+  <div class="scene" id="s3a"><div id="ring"></div><div id="switchcard"><div class="at" id="switchpop"></div></div>
+    <svg class="cursor" id="cursor" viewBox="0 0 24 24"><path d="M5 2.5 19.5 13l-6.4 1L9.700 20.500z" fill="#fff" stroke="#17171c" stroke-width="1.4" stroke-linejoin="round"/></svg></div>
+  <div class="scene" id="s3b"><div class="cap" id="now" style="left:0;right:0;top:400px;text-align:center;font-size:232px"><span class="word" style="transform-origin:50% 60%"><span class="sol">Now it does.</span></span></div></div>
+  <div class="scene" id="s4"><div class="at" id="news"></div><div class="cap" style="left:0;right:0;top:64px;text-align:center;font-size:136px"><span class="word" style="transform-origin:50% 90%">Not just shopping.</span></div></div>
+  <div class="scene" id="s5"><div class="cap" style="left:112px;top:170px;font-size:136px"><span class="word">Your kind</span><br><span class="word">of precision.</span></div>
+    <div class="cap" style="left:120px;top:572px;font-size:52px;letter-spacing:-.035em;font-weight:750"><span class="word">$100 becomes</span></div><div id="rows"></div><div id="pop"></div>
+    <svg class="cursor" id="cursor2" viewBox="0 0 24 24"><path d="M5 2.5 19.500 13l-6.400 1L9.700 20.500z" fill="#fff" stroke="#17171c" stroke-width="1.4" stroke-linejoin="round"/></svg></div>
+  <div class="scene" id="s6"></div>
+  <div class="scene" id="s7"><div id="icon" style="position:absolute;left:810px;top:132px;width:300px;height:300px;border-radius:68px;overflow:hidden"></div>
+    <div class="cap" style="left:0;right:0;top:466px;text-align:center;font-size:236px;letter-spacing:-.055em"><span class="word" id="name" style="transform-origin:50% 60%">SOLify</span></div>
+    <div class="cap" id="line" style="left:0;right:0;top:806px;text-align:center;font-size:76px;letter-spacing:-.04em"><span class="word" style="margin-right:.28em">Same internet.</span><span class="word sol">Different denomination.</span></div></div>
+</div><script src="stage.js"></script></body></html>

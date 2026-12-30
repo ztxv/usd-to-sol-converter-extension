@@ -96,7 +96,7 @@ const images = shot => ({
     + win('shop.example', shot.shop, 'left:740px;width:800px;top:74px')]
 });
 
-(async () => {
+async function main() {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'solify-store-'));
   const context = await chromium.launchPersistentContext(profile, {
     channel: 'chromium', headless: true, executablePath: process.env.CHROMIUM_PATH, deviceScaleFactor: 2, viewport: {width: 1000, height: 640},
@@ -155,4 +155,8 @@ const images = shot => ({
     fs.rmSync(profile, {recursive: true, force: true});
   }
   console.log('Rendered into store/images/:', fs.readdirSync(out).join(', '));
-})().catch(error => { console.error(error); process.exit(1); });
+}
+
+// The promo video (scripts/promo-video/) uses the same pages, colors and rate.
+module.exports = {SITES, FONT, RATE, css};
+if (require.main === module) main().catch(error => { console.error(error); process.exit(1); });
