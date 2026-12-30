@@ -25,19 +25,21 @@ async function open(browser, data) {
   return page;
 }
 const FPS = 30, SECONDS = 30, SAMPLES = 8; // each frame averages 8 moments over half its time: motion blur
+const FAST = [7, 8, 9, 10, 13, 15, 25]; // seconds where the camera moves quickly, which take 16
 const INTERMEDIATE = path.join(out, 'work');
 
 // Frames from..to, piped straight into a lossless piece of the video.
 async function piece(data, name, from, to) {
+  const samples = FAST.includes(from / FPS) ? 16 : SAMPLES;
   const browser = await launch();
   const page = await open(browser, data);
   const session = await page.context().newCDPSession(page);
   const file = path.join(INTERMEDIATE, name + '.mkv');
-  const ffmpeg = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'png', '-framerate', String(FPS * SAMPLES), '-i', '-',
-    '-vf', `format=gbrp,tmix=frames=${SAMPLES},select='eq(mod(n\\,${SAMPLES})\\,${SAMPLES - 1})',setpts=N/${FPS}/TB`, '-r', String(FPS), '-c:v', 'ffv1', file], {stdio: ['pipe', 'inherit', 'inherit']});
+  const ffmpeg = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'png', '-framerate', String(FPS * samples), '-i', '-',
+    '-vf', `format=gbrp,tmix=frames=${samples},select='eq(mod(n\\,${samples})\\,${samples - 1})',setpts=N/${FPS}/TB`, '-r', String(FPS), '-c:v', 'ffv1', file], {stdio: ['pipe', 'inherit', 'inherit']});
   const done = new Promise((resolve, reject) => ffmpeg.on('close', code => code ? reject(new Error('ffmpeg ' + code)) : resolve(file)));
-  for (let frame = from; frame < to; frame++) for (let i = 0; i < SAMPLES; i++) {
-    await page.evaluate(t => render(t), (frame + i / SAMPLES / 2) / FPS);
+  for (let frame = from; frame < to; frame++) for (let i = 0; i < samples; i++) {
+    await page.evaluate(t => render(t), (frame + i / samples / 2) / FPS);
     const {data: png} = await session.send('Page.captureScreenshot', {format: 'png', optimizeForSpeed: true});
     if (!ffmpeg.stdin.write(Buffer.from(png, 'base64'))) await new Promise(resolve => ffmpeg.stdin.once('drain', resolve));
   }
@@ -82,6 +84,7 @@ async function main() {
   const browser = await launch();
   try {
     const page = await open(browser, data);
+    if (mode === 'thumbnail') { await page.evaluate(() => thumbnail()); return void await page.screenshot({path: path.join(out, 'thumbnail.png'), clip: {x: 0, y: 0, width: 1280, height: 720}}); }
     const list = mode === 'frame' ? Object.fromEntries(times.map(t => [`frame-${t}`, Number(t)])) : STILLS;
     for (const [name, t] of Object.entries(list)) {
       await page.evaluate(time => render(time), t);

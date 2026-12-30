@@ -22,6 +22,8 @@ class Price {
     [this.hl, this.usd, this.sol] = this.el.children;
   }
   measure() {
+    this.big = Boolean(this.el.closest('.price, h1'));
+    if (!this.big) this.hl.style.inset = '-.04em -.08em';
     // Prices at the right edge of a page grow to the left, so they aren't cut off while flipping.
     if (this.el.closest('header, .day ~ .price')) this.el.classList.add('right');
     const scale = this.el.getBoundingClientRect().height / this.el.offsetHeight || 1;
@@ -33,7 +35,7 @@ class Price {
     this.usd.style.transform = p ? `perspective(6em) translateY(${-.75 * a * a}em) rotateX(${88 * a * a}deg)` : `scale(${1 + nudge})`;
     this.usd.style.opacity = 1 - seg(a, .6, 1);
     this.usd.style.visibility = a < 1 ? 'visible' : 'hidden';
-    const pop = 1 + .14 * Math.sin(Math.PI * seg(p, .35, 1));
+    const pop = 1 + (this.big ? .14 : .03) * Math.sin(Math.PI * seg(p, .35, 1));
     this.sol.style.transform = p >= 1 ? 'none' : `perspective(6em) translateY(${.75 * (1 - back(b))}em) rotateX(${-88 * (1 - out(b))}deg) scale(${pop})`;
     this.sol.style.opacity = seg(b, .08, .35); // not while it is edge-on, a thin broken line
     this.sol.style.visibility = b > 0 ? 'visible' : 'hidden';
@@ -163,7 +165,7 @@ async function setup() {
 }
 
 // ------------------------------------------------------------------ the timeline (seconds)
-const CUE = {click: 7.5, one: [8.5, 9, 9.5], all: 10.5, now: 11.5, news: 14.5, newsRest: 15.75, modes: [18.75, 20, 21.25], tags: [23, 23.5, 24], logo: 26};
+const CUE = {click: 7.5, one: [8.1, 8.8, 9.5], all: 10.5, now: 11.5, news: 14.5, newsRest: 15.75, modes: [18.75, 20, 21.25], tags: [23, 23.5, 24], logo: 26};
 const show = (id, on) => { $(id).style.display = on ? 'block' : 'none'; };
 // Puts the point (x, y) of a set at (sx, sy) on screen.
 const camera = (el, {x, y, sx = 960, sy = 540, s, ry = 0, rx = 0, rz = 0}) => {
@@ -185,11 +187,11 @@ function render(t) {
 
   // 1 to 3: the web
   show('web', t < 13); show('s1', t < 4); show('s2', t >= 4 && t < 7);
-  show('s3a', t >= 7 && t < 8.2); show('s3b', t >= CUE.now - .1 && t < 13);
+  show('s3a', t >= 7 && t < 8); show('s3b', t >= CUE.now - .1 && t < 13);
   if (t < 13) {
     const crop = $('crop'), world = $('world');
     crop.style.clipPath = 'none'; crop.style.transform = 'none'; crop.style.opacity = 1; $('scrim').style.background = 'none';
-    for (const win of Object.values(wall)) win.style.display = win === shop || t > 9.8 ? 'block' : 'none';
+    for (const win of Object.values(wall)) win.style.display = win === shop || t > 9.9 ? 'block' : 'none';
     const card = (i, s, extra) => ({x: spot.cards[i].x, y: spot.cards[i].y, s, ...extra});
     let nudge = 0;
     if (t < 4) {
@@ -204,22 +206,22 @@ function render(t) {
       camera(world, card(i, mix(2.72, 2.86, u), {sx: 1423, sy: 540}));
       nudge = [.12 * Math.exp(-3 * u) * Math.abs(Math.sin(u * 13)), i];
       words('s2', t, [4, 5]);
-    } else if (t < 8) {
-      camera(world, {x: W / 2, y: H / 2, s: mix(1.5, 1.58, t - 7)});
-      const lit = seg(t, 7.72, 8);
-      $('scrim').style.background = `rgba(16,17,21,${mix(.84, .3, lit)})`;
+    } else if (t < 7.7) {
+      camera(world, {x: W / 2, y: H / 2, s: mix(1.5, 1.56, t - 7)});
+      $('scrim').style.background = 'rgba(16,17,21,.84)';
     } else {
-      const [a, b, c] = [0, 1, 2].map(i => ({x: spot.cards[i].x, y: spot.prices[i].y - 8, s: 4.15}));
+      // Close, but wide enough that the last price is still on screen when the next one flips.
+      const [a, b, c] = [0, 1, 2].map(i => ({x: spot.cards[i].x + [130, -130, -130][i], y: spot.prices[i].y - 30, s: 3}));
       const whole = {x: W / 2, y: H / 2, s: .64, rz: -5}, far = {x: W / 2, y: H / 2, s: .585, rz: -3.4};
-      let view = blend({x: W / 2, y: H / 2, s: 1.58}, a, io(seg(t, 7.95, 8.42)));
-      view = blend(view, b, io(seg(t, 8.72, 9)));
-      view = blend(view, c, io(seg(t, 9.22, 9.5)));
-      view.s *= 1 + .02 * seg(t, 8.4, 9.8);
-      view = blend(view, whole, io(seg(t, 9.85, 10.5)));
+      let view = blend({x: W / 2, y: H / 2, s: 1.542}, a, io(seg(t, 7.7, 8.1)));
+      view = blend(view, b, io(seg(t, 8.5, 8.85)));
+      view = blend(view, c, io(seg(t, 9.2, 9.55)));
+      view.s *= 1 + .02 * seg(t, 8.1, 9.9);
+      view = blend(view, whole, io(seg(t, 9.95, 10.5)));
       view = blend(view, far, out(seg(t, 10.5, 13)));
       camera(world, view);
       const dim = out(seg(t, CUE.now - .15, CUE.now + .35));
-      if (t < 8.3) $('scrim').style.background = `rgba(16,17,21,${.3 * (1 - seg(t, 8, 8.3))})`;
+      if (t < 8.1) $('scrim').style.background = `rgba(16,17,21,${.84 * (1 - seg(t, 7.7, 8))})`;
       if (dim) $('scrim').style.background = `radial-gradient(75% 60% at 50% 50%,rgba(10,10,16,${.93 * dim}) 30%,rgba(10,10,16,${.45 * dim}))`;
       words('s3b', t, [CUE.now]);
     }
@@ -230,7 +232,7 @@ function render(t) {
   // 3: the switch, straight out of the popup
   if (t >= 7 && t < 8.2) {
     const s = 3.7, pad = 20, padY = 11, box = spot.toggle, w = (box.w + pad * 2) * s, h = (box.h + padY * 2) * s;
-    const enter = back(seg(t, 7, 7.32)), leave = io(seg(t, 7.85, 8.15)), flick = io(seg(t, CUE.click, CUE.click + .15));
+    const enter = back(seg(t, 7, 7.32)), leave = io(seg(t, 7.7, 7.95)), flick = io(seg(t, CUE.click, CUE.click + .15));
     const card = $('switchcard');
     Object.assign(card.style, {width: w + 'px', height: h + 'px', left: 960 - w / 2 + 'px', top: 540 - h / 2 + 'px', opacity: seg(t, 7, 7.1) * (1 - leave),
       transform: `scale(${mix(.8, 1, enter) * (1 + .05 * Math.sin(Math.PI * seg(t, CUE.click, CUE.click + .3))) * mix(1, 1.5, leave)})`});
@@ -289,7 +291,7 @@ function render(t) {
   if (t >= 23 && t < 26.05) tags.forEach((tag, i) => {
     const at = CUE.tags[i], p = seg(t, at, at + .35), leave = seg(t, 25.62 + i * .06, 25.95 + i * .06) ** 2;
     tag.style.opacity = seg(p, 0, .3);
-    tag.style.transform = `translate(${-500 * (1 - outX(p))}px,${1200 * leave}px) rotate(${swing(t, at, [-11, 9, -9][i], 9, 2.4) + [-1.5, 1.2, -1][i] + 24 * leave}deg)`;
+    tag.style.transform = `translate(${-500 * (1 - outX(p))}px,${1200 * leave}px) rotate(${swing(t, at, [-7, 4, -2.2][i], 9, 2.4) + [-1.5, 1.2, -1][i] + 24 * leave}deg)`;
   });
 
   // 7: the logo
@@ -317,14 +319,14 @@ function thumbnail() {
   const after = pages.querySelector('[data-solified]').closest('body, div').querySelector('.split [data-solified]').outerHTML;
   const el = document.createElement('div');
   el.style.cssText = 'position:absolute;inset:0;width:1280px;height:720px;overflow:hidden';
-  el.innerHTML = `<div style="position:absolute;left:56px;top:44px;font-size:128px;font-weight:800;letter-spacing:-.05em;color:#8d8999;text-decoration:line-through;text-decoration-thickness:10px;text-decoration-color:#8d8999">${before}</div>
-    <div style="position:absolute;left:34px;top:218px;padding:14px 46px 22px 34px;border-radius:44px;background:linear-gradient(100deg,#00ffa3,#6fd6ff 50%,#b18cff);transform:rotate(-2.5deg);box-shadow:0 0 120px rgba(111,140,255,.5);z-index:2"><div style="background:#fff;margin:4px -12px 0 0;border-radius:30px;padding:10px 40px 16px 30px;color:#17171c;font-size:152px;font-weight:800;letter-spacing:-.05em;line-height:1.16;white-space:nowrap">${after}</div></div>
-    <div style="position:absolute;left:58px;top:548px;display:flex;align-items:center;gap:26px;font-size:92px;font-weight:800;letter-spacing:-.05em"><div style="width:112px;height:112px;border-radius:26px;overflow:hidden;box-shadow:0 0 0 2px rgba(255,255,255,.12)">${DATA.icon.replace('<svg', '<svg style="display:block;width:100%;height:100%"')}</div>SOLify</div>
-    <div id="thumbcard" style="position:absolute;right:-26px;top:36px;width:330px;transform:rotate(7deg)"></div>`;
+  el.innerHTML = `<div style="position:absolute;left:56px;top:44px;font-size:128px;font-weight:800;letter-spacing:-.05em;color:#aaa6b8;text-decoration:line-through;text-decoration-thickness:12px;text-decoration-color:#eeeef5">${before}</div>
+    <div style="position:absolute;left:34px;top:218px;padding:16px;border-radius:44px;background:linear-gradient(100deg,#00ffa3,#6fd6ff 50%,#b18cff);transform:rotate(-2.5deg);box-shadow:0 0 120px rgba(111,140,255,.5);z-index:2"><div style="background:#fff;border-radius:30px;padding:10px 40px 16px 30px;color:#17171c;font-size:152px;font-weight:800;letter-spacing:-.05em;line-height:1.16;white-space:nowrap">${after}</div></div>
+    <div style="position:absolute;left:58px;top:548px;display:flex;align-items:center;gap:26px;font-size:92px;font-weight:800;letter-spacing:-.05em"><div style="width:112px;height:112px;border-radius:26px;overflow:hidden;box-shadow:0 0 0 2px rgba(255,255,255,.12)"><img src="data:image/svg+xml,${encodeURIComponent(DATA.icon)}" style="display:block;width:100%"></div>SOLify</div>
+    <div id="thumbcard" style="position:absolute;right:28px;top:30px;width:400px;transform:rotate(7deg)"></div>`;
   $('stage').append(el);
   const pic = wall['shop.example'].page.shadowRoot.querySelector('.pic').cloneNode(true);
-  pic.style.cssText += ';border-radius:36px;height:250px;display:grid;place-items:center;box-shadow:0 30px 80px rgba(0,0,0,.5)';
-  pic.firstChild.style.height = '230px';
+  pic.style.cssText += ';border-radius:36px;height:290px;display:grid;place-items:center;box-shadow:0 30px 80px rgba(0,0,0,.5)';
+  pic.firstChild.style.cssText = 'height:290px;margin-top:-84px';
   $('thumbcard').append(pic);
 }
 setup().catch(error => { document.title = 'error'; console.error(error); });
