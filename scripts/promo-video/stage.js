@@ -211,7 +211,7 @@ function render(t) {
       $('scrim').style.background = 'rgba(16,17,21,.84)';
     } else {
       // Close, but wide enough that the last price is still on screen when the next one flips.
-      const [a, b, c] = [0, 1, 2].map(i => ({x: spot.cards[i].x + [130, -130, -130][i], y: spot.prices[i].y - 30, s: 3}));
+      const [a, b, c] = [0, 1, 2].map(i => ({x: spot.cards[i].x + [140, -140, -140][i], y: spot.prices[i].y - 30, s: 2.85}));
       const whole = {x: W / 2, y: H / 2, s: .64, rz: -5}, far = {x: W / 2, y: H / 2, s: .585, rz: -3.4};
       let view = blend({x: W / 2, y: H / 2, s: 1.542}, a, io(seg(t, 7.7, 8.1)));
       view = blend(view, b, io(seg(t, 8.5, 8.85)));
