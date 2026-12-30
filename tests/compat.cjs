@@ -243,6 +243,27 @@ test('a site that keeps rewriting the same price is left alone instead of loopin
   await until(() => page.locator('#x [data-solified]').count(), 0);
   assert.equal(await text('#x'), '$5');
   await page.evaluate(() => clearInterval(window.timer));
+  await until(() => text('#x'), '0.05000 SOL', 'converted once the site is quiet');
+});
+test('a site that puts its prices back for a while as it loads still ends up converted', async () => {
+  const price = '<div class="row" style="display:flex"><span>$</span><span style="font-size:60px">15</span>' +
+    '<span style="position:absolute;width:1px;height:1px;overflow:hidden">.</span><span>87</span></div>';
+  await load(`${price}<p class="row">Save $6.00 (27%)</p><script>
+    const rows = [...document.querySelectorAll('.row')].map(row => [row, [...row.childNodes], [...row.childNodes].map(n => n.textContent)]);
+    window.undone = 0;
+    const undo = () => { if (undone < 40 && document.querySelector('.row [data-solified]')) { undone++;
+      for (const [row, nodes, texts] of rows) { nodes.forEach((n, i) => { n.textContent = texts[i]; }); row.replaceChildren(...nodes); } } };
+    window.timer = setInterval(undo, 15); setTimeout(() => clearInterval(timer), 1200);</script>`);
+  await page.waitForTimeout(1300);
+  assert.ok(await page.evaluate(() => undone) >= 5);
+  await until(() => text('#t'), '0.1587 SOL.Save 0.06000 SOL (27%)');
+});
+test('a site that never lets go keeps its own prices, without endless flicker', async () => {
+  await load('<p id="x">$5</p><script>window.fights = 0; new MutationObserver(() => { if (x.querySelector("[data-solified]")) { fights++; x.textContent = "$5"; } }).observe(x, {childList: true, subtree: true, characterData: true});</script>');
+  await page.waitForTimeout(2500);
+  const fights = await page.evaluate(() => window.fights);
+  assert.ok(fights >= 5 && fights <= 15, String(fights));
+  assert.equal(await text('#x'), '$5');
 });
 test('prices in menus, tabs and dialogs convert when they are opened', async () => {
   await load('<style>.closed{display:none}</style><div id="menu" class="closed"><p>$30</p><p><span>$</span><span>40</span></p></div>' +

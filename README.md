@@ -122,7 +122,7 @@ tests/                         Unit, provider, browser, framework, fuzz and perf
 
 1. **Detect.** A strict pattern matches USD notation and rejects anything it can't be sure about. For prices split across elements, the pieces must also touch or nearly touch on screen.
 2. **Price.** The service worker fetches SOL/USD and pins one quote per page, so every amount on a page uses the same rate.
-3. **Replace.** The price's characters are trimmed out of the page's text node and an inline `<span>` is placed beside it. SOLify never rewrites `innerHTML`, never removes the page's nodes, and never changes form values or data attributes.
+3. **Replace.** The price's characters are trimmed out of the page's text node and an inline `<span>` is placed beside it. SOLify never rewrites `innerHTML`, never removes the page's nodes, and never changes form values or the page's data attributes. It marks `<html>` with `data-solify-active` so that a second installed copy stays out of the way.
 4. **Watch.** A `MutationObserver` queues what changed. Text is read in batches of up to 100 nodes before anything is written, then yields to the page.
 5. **Restore.** Every change is recorded. If the site edits or moves something SOLify converted, the site's version wins and is read again as new content.
 
@@ -264,7 +264,7 @@ Not every price on every site is converted. When SOLify can't be sure, it leaves
 - Hidden content. Screen-reader copies of a styled price stay in USD, so assistive technology reads the site's own wording.
 - Amounts that are negative, ambiguous or not in US number format (see [the table](#what-gets-converted)).
 - Split prices whose pieces aren't visibly together, or are more than a few inline elements deep.
-- An element the page keeps rewriting back to the same price.
+- An element the page keeps rewriting back to the same price. SOLify retries once the page has been quiet, with longer waits each time, and stops after six rounds.
 
 **Things to know:**
 

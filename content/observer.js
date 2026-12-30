@@ -9,6 +9,9 @@
   };
   const BATCH = 100; // text nodes read together before any is written
   const BUDGET = 12; // milliseconds of work before yielding to the page
+  const ROUNDS = 5; // times the same price may be undone within 10 s before SOLify backs off
+  const QUIET = 500; // milliseconds
+  const TRIES = 6;
   const DANGLING = /(?:\$|usd)\s*$/i;
   const JOINT = /^\s*[.,]\s*$/; // a decimal point or thousands comma in a node of its own
   const LATE_AMOUNT = /^(?:[.,]?\d|(?:bn|[KkMBT])(?![A-Za-z]))/;
@@ -21,7 +24,7 @@
     let running = false;
     let timer = null;
     let queue = new Set();
-    let history = new WeakMap(); // element -> how often the same text has been converted there
+    let history = new WeakMap(); // element -> how often each price has been converted there
     let marked = false; // until a "$" or "USD" turns up, no change can matter to a price
     const roots = new Set();
     const changed = new Set();
@@ -229,7 +232,9 @@
         if (parent) roots.add(parent);
       }
     }
-    // A site that keeps putting the same price back is fighting us. Leave that element alone.
+    // A site that keeps putting the same price back is fighting us. Many only do so while they load, so
+    // leave that price in USD until the site has been quiet for a while, then try again. Each further
+    // fight doubles the wait, and after TRIES of them the site has won.
     function contested(plan) {
       const element = plan.parts[0].node.parentElement;
       if (!element) return false;
@@ -238,8 +243,23 @@
       const seen = history.get(element) || new Map();
       history.set(element, seen);
       let entry = seen.get(key);
-      if (!entry || now - entry.since > 10_000) seen.set(key, entry = {since: now, count: 0});
-      return ++entry.count > 8;
+      if (!entry) seen.set(key, entry = {since: now, count: 0, tries: 0, timer: null});
+      if (entry.timer === null && entry.tries <= TRIES) {
+        if (now - entry.since > 10_000) Object.assign(entry, {since: now, count: 0});
+        if (++entry.count <= ROUNDS) return false;
+        entry.tries++;
+      }
+      if (entry.tries > TRIES) return true;
+      // Still being rewritten: start the wait over.
+      clearTimeout(entry.timer);
+      const current = history;
+      entry.timer = setTimeout(() => {
+        Object.assign(entry, {since: performance.now(), count: 0, timer: null});
+        if (!running || current !== history || !element.isConnected) return;
+        roots.add(element);
+        schedule();
+      }, QUIET * 2 ** (entry.tries - 1));
+      return true;
     }
     function convertBatch() {
       const nodes = [];

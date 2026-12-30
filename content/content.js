@@ -17,6 +17,16 @@
     !settings.disabledDomains.some(domain => sites.cleanHost(domain) === host);
   const fresh = quote => Number.isFinite(quote?.usd) && quote.usd > 0 && Date.now() - quote.updatedAt < MAX_AGE;
 
+  // Two installed copies (say, the store's and an unpacked one) would undo each other's work without
+  // end. The first to start marks the page, and the other leaves it alone.
+  const CLAIM = 'data-solify-active';
+  function claim() {
+    const holder = document.documentElement.getAttribute(CLAIM);
+    if (holder && holder !== chrome.runtime.id) return false;
+    document.documentElement.setAttribute(CLAIM, chrome.runtime.id);
+    return true;
+  }
+
   const page = SolifyPage.create({
     root: document.documentElement,
     rate: () => rate.usd,
@@ -85,7 +95,7 @@
     failures = 0;
     armExpiry();
     if (page.running) page.rerender();
-    else {
+    else if (claim()) {
       readContext();
       page.start();
     }

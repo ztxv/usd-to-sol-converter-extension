@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.3
+
+### Fixed
+
+- A site that keeps putting its own prices back while it loads no longer ends up in USD for good. SOLify waits for it to go quiet and tries again. Seen on Home Depot.
+- With two copies of SOLify installed, only one works on a page. They used to garble each other's prices.
+
 ## 1.5.2
 
 ### Fixed
