@@ -6,7 +6,7 @@
 (() => {
   const records = new Set();
   const owners = new Map(); // part, span or extra text node -> record
-  const rendered = new WeakMap(); // span -> {match, text}
+  const rendered = new WeakMap(); // span -> {match, text, label}
   // Page stylesheets that restyle every span or image must not reshape the price.
   const important = rules => rules.map(rule => rule + '!important').join(';');
   const BOX = ['margin:0', 'padding:0', 'border:0', 'background:none', 'box-shadow:none', 'float:none', 'position:static'];
@@ -30,7 +30,8 @@
       img.src = chrome.runtime.getURL('assets/solana.svg');
       span.append(img);
     }
-    span.append(document.createTextNode(label));
+    data.label = document.createTextNode(label);
+    span.append(data.label);
     const {original} = data.match;
     if (settings.showOriginalOnHover) span.title = `Original: ${original}${/usd/i.test(original) ? '' : ' USD'}`;
     else span.removeAttribute('title');
@@ -74,6 +75,13 @@
     });
   }
   const spansOf = nodes => [...new Set(nodes.map(node => owners.get(node)).filter(Boolean))].flatMap(record => record.spans.map(({node}) => node));
+
+  // Does the span still say what SOLify wrote? Other scripts may take the logo out, wrap it, or put
+  // something of their own beside it. None of that changes the price.
+  function speaks(span) {
+    const {text, label} = rendered.get(span);
+    return span.textContent === text || (span.contains(label) && label.data === text);
+  }
 
   // For a price spread over several nodes: each element between a part and their common ancestor,
   // with where it sat. A page that moves one of these has taken the price apart.
@@ -142,7 +150,12 @@
     const added = record.extras.find(extra => extra.node === node);
     if (added) return node.data === added.data;
     const span = node.parentNode;
-    return record.spans.some(item => item.node === span) && span.textContent === rendered.get(span).text;
+    return record.spans.some(item => item.node === span) && speaks(span);
+  }
+  // A change inside one of our spans that leaves its price as it was.
+  function harmless(target) {
+    const span = target.nodeType === 1 && target.closest(SolifyScanner.MARKER);
+    return Boolean(span) && owners.has(span) && speaks(span);
   }
   // Every record that has a node inside this subtree.
   function within(root) {
@@ -168,11 +181,11 @@
   function release(record) {
     if (!records.delete(record)) return [];
     // A site that wrote into our span has supplied its own replacement for that price.
-    const replaced = record.spans.some(({node}) => node.textContent !== rendered.get(node).text);
+    const replaced = record.spans.some(({node}) => !speaks(node));
     for (const {node: span} of record.spans) {
       owners.delete(span);
       const data = rendered.get(span);
-      if (span.textContent !== data.text) {
+      if (!speaks(span)) {
         for (const img of span.querySelectorAll('img')) img.remove();
         span.replaceWith(...span.childNodes);
       } else if (replaced) span.replaceWith(data.match.original);
@@ -196,7 +209,7 @@
     const shown = [];
     for (const record of records) {
       for (const {node} of record.spans) {
-        if (node.textContent === rendered.get(node).text && render(node, rate, settings)) shown.push(node);
+        if (speaks(node) && render(node, rate, settings)) shown.push(node);
       }
     }
     fit(shown);
@@ -223,5 +236,5 @@
   }
 
   const fitAll = nodes => fit(spansOf(nodes));
-  globalThis.SolifyConverter = {apply, fitAll, ownerOf, touch, unchanged, within, intact, release, restore, rerender, restoreUnsafe, adopt};
+  globalThis.SolifyConverter = {apply, fitAll, ownerOf, touch, unchanged, harmless, within, intact, release, restore, rerender, restoreUnsafe, adopt};
 })();

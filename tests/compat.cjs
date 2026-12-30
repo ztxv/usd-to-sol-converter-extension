@@ -768,6 +768,29 @@ test('live prices never show a frame in USD, even when they repeat', async () =>
   assert.equal(flashes, 0);
   await until(() => text('#x'), '0.05000 SOL');
 });
+// Home Depot (December 2026), in a browser where something reacts to every new image.
+for (const [what, meddle] of Object.entries({
+  'removes the logo': 'img.remove()',
+  'wraps the logo': 'if (!img.closest("i")) { const i = document.createElement("i"); img.replaceWith(i); i.append(img); }',
+  'adds an overlay beside the logo': 'if (!img.nextElementSibling) img.after(document.createElement("i"))',
+  'adds a badge with text': 'if (!img.nextElementSibling) img.after(Object.assign(document.createElement("i"), {textContent: "ad"}))'
+})) {
+  test(`a script that ${what} does not undo the price`, async () => {
+    await load(`<p id="x">Save $6.00</p><p id="y"><span>$</span><span>15</span><sup>87</sup></p><script>
+      window.met = 0;
+      new MutationObserver(() => setTimeout(() => { for (const img of document.querySelectorAll('#t [data-solified] img')) { met++; ${meddle}; } }, 5))
+        .observe(document.getElementById('t'), {subtree: true, childList: true});</script>`, {enabled: false});
+    await on({displayStyle: 'logo'});
+    await page.waitForFunction(() => document.querySelectorAll('#t [data-solified]').length === 2);
+    await page.evaluate(() => { window.first = [...document.querySelectorAll('#t [data-solified]')]; });
+    await page.waitForTimeout(500);
+    assert.ok(await page.evaluate(() => met) > 0);
+    assert.equal(await page.evaluate(() => first.every(span => span.isConnected)), true, 'converted once');
+    assert.match(await text('#x'), /0\.06000 SOL$/);
+    await off();
+    await until(() => text('#t'), 'Save $6.00$1587');
+  });
+}
 test('Zillow: a popup that is in place but invisible, then revealed by a stylesheet', async () => {
   await load('<style>.wait{visibility:hidden}</style><div id="pop" class="wait"><span>$195,000</span> <b><span>$</span><span>19</span><sup>99</sup></b></div>');
   await page.waitForTimeout(100);

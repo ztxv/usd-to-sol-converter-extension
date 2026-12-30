@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.5
+
+### Fixed
+
+- A script or another extension that touches the logo inside a converted price no longer makes SOLify undo that price. This caused the endless flicker at Home Depot, which ended in USD.
+
 ## 1.5.4
 
 ### Fixed
