@@ -35,3 +35,31 @@ jobs:
         env:
           FRAMEWORKS_DIR: ${{ runner.temp }}/frameworks
       - run: node tests/fuzz.cjs
+  firefox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Build the package and run Mozilla's checks on it
+        run: |
+          sh scripts/package.sh
+          npx --yes addons-linter@10.18.0 dist/*-firefox.zip
+      - name: Install Playwright and the current Firefox
+        run: |
+          npm install --no-save --package-lock=false playwright@1.63.0
+          curl -fsSL "https://download.mozilla.org/?product=firefox-latest&os=linux64&lang=en-US" | tar xJ -C "$RUNNER_TEMP"
+          sudo npx playwright install-deps firefox
+          echo "FIREFOX_PATH=$RUNNER_TEMP/firefox/firefox" >> "$GITHUB_ENV"
+          echo "BROWSER=firefox" >> "$GITHUB_ENV"
+      - name: Install React and Vue outside the repository
+        run: npm install --prefix "$RUNNER_TEMP/frameworks" react@18 react-dom@18 vue@3
+      - run: node tests/browser.cjs
+      - run: node tests/compat.cjs
+      - run: node tests/frameworks.cjs
+        env:
+          FRAMEWORKS_DIR: ${{ runner.temp }}/frameworks
+      - run: node tests/fuzz.cjs

@@ -155,8 +155,9 @@ test('react: time-sliced hydration that starts at load', async () => {
   problems.length = 0;
   const React = load('react');
   const {renderToString} = load('react-dom/server');
-  // Each row costs a little time, so hydration takes many slices.
-  const row = `function Row() { for (const start = performance.now(); performance.now() - start < 0.05;); return React.createElement('p', null, 'Price: $', 5); }`;
+  // Each row costs a little work, so hydration takes many slices. Counted, not timed: Firefox rounds
+  // performance.now() to a millisecond, which would make every row 20 times slower there.
+  const row = `function Row() { let x = 1; for (let i = 0; i < 20000; i++) x = Math.sqrt(x + i); return x && React.createElement('p', null, 'Price: $', 5); }`;
   const tree = `React.createElement('div', null, Array.from({length: 4000}, (_, i) => React.createElement(Row, {key: i})))`;
   const html = renderToString(new Function('React', `${row} return ${tree};`)(React));
   const client = `${row}

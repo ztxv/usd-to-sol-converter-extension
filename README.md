@@ -6,7 +6,7 @@
 
 **Same internet. Different denomination.**
 
-A Chrome extension that shows every dollar price on the web in SOL. At $99.82 per SOL, `$100 million` becomes `1.00M SOL`, and the rest of the sentence stays exactly as it was.
+A Chrome and Firefox extension that shows every dollar price on the web in SOL. At $99.82 per SOL, `$100 million` becomes `1.00M SOL`, and the rest of the sentence stays exactly as it was.
 
 [![Check extension](https://github.com/ztxv/usd-to-sol-converter-extension/actions/workflows/check.yml/badge.svg)](https://github.com/ztxv/usd-to-sol-converter-extension/actions/workflows/check.yml)
 ![Manifest V3](https://img.shields.io/badge/manifest-v3-4285F4?logo=googlechrome&logoColor=white)
@@ -77,12 +77,24 @@ A bare `$` means US dollars unless the page says otherwise. If the address ends 
 
 SOLify loads as an unpacked extension.
 
+### Chrome
+
 1. [Download this repository as a ZIP](https://github.com/ztxv/usd-to-sol-converter-extension/archive/refs/heads/main.zip) and unzip it, or clone it.
 2. Open `chrome://extensions` and turn on **Developer mode** in the top-right corner.
 3. Click **Load unpacked** and select the folder that contains `manifest.json`.
 4. Pin SOLify from the Extensions menu, then reload any tabs that were already open.
 
 Visit any site with dollar prices. Click the SOLify icon to change settings. The folder has to stay on disk while Chrome uses it.
+
+### Firefox
+
+Needs Firefox 140 or later on a computer. Firefox can't load the folder as it is, so build the package first (this needs Node.js):
+
+1. Run `sh scripts/package.sh`.
+2. Open `about:debugging#/runtime/this-firefox` and click **Load Temporary Add-on**.
+3. Select `dist/solify-<version>-firefox.zip`.
+
+Firefox removes a temporary add-on when it closes. A permanent install has to come from Firefox Add-ons, where SOLify isn't listed yet.
 
 ## Settings
 
@@ -145,7 +157,7 @@ If both providers fail, SOLify keeps using a quote less than 15 minutes old and 
 | --- | --- |
 | `storage` | Settings, disabled sites and the price cache. Local only, nothing synced. |
 | `activeTab` | Reads the current hostname while the popup is open. No broad `tabs` permission. |
-| Site access (`http://*/*`, `https://*/*`) | Needed to change price text on normal websites. Chrome shows a broad-access warning for this. |
+| Site access (`http://*/*`, `https://*/*`) | Needed to change price text on normal websites. The browser shows a broad-access warning for this. |
 | `api.coinbase.com`, `api.kraken.com` | Price requests from the service worker. |
 
 The full policy is in [PRIVACY.md](PRIVACY.md).
@@ -206,7 +218,9 @@ Sharing the demo link in iMessage, Slack, Discord, X or LinkedIn shows a branded
 
 The production code has no dependencies. After you edit it, click **Reload** on SOLify in `chrome://extensions`, then reload the test page. To debug, inspect the service worker from the extension card for price errors, or right-click the popup and choose **Inspect** for its UI.
 
-CI runs every suite below except the timings in `perf.cjs`.
+CI runs every suite below except the timings in `perf.cjs`, in both browsers.
+
+**One codebase, two browsers.** Every file is shared. Only the manifest differs: `scripts/firefox-manifest.cjs` adds what Firefox needs to `manifest.json`, which stays the one to edit.
 
 **Fast tests** (Node.js 18+):
 
@@ -232,9 +246,15 @@ mkdir /tmp/frameworks && (cd /tmp/frameworks && npm install react@18 react-dom@1
 FRAMEWORKS_DIR=/tmp/frameworks node tests/frameworks.cjs
 ```
 
+**In Firefox**, the same tests run with `BROWSER=firefox`, against a regular Firefox. Set `FIREFOX_PATH` if it isn't installed in the usual place. `perf.cjs` is Chromium only.
+
+```sh
+BROWSER=firefox node tests/browser.cjs
+```
+
 Set `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH` to reuse existing tooling, and `SOLIFY_SCREENSHOTS` to save screenshots from `browser.cjs`. `compat.cjs` and `perf.cjs` accept `EXTENSION_DIR` to run against another build, and `fuzz.cjs` takes `FUZZ_SEEDS`, `FUZZ_STEPS` and `FUZZ_SEED`.
 
-**Store package.** `scripts/package.sh` writes `dist/solify-<version>.zip` with only the files the extension needs.
+**Store packages.** `scripts/package.sh` writes `dist/solify-<version>-chrome.zip` and `dist/solify-<version>-firefox.zip` with only the files the extension needs. What to enter in each store is in [`store/`](store).
 
 **Local playground.** Run this from the repository root, then open [127.0.0.1:8080/tests/demo.html](http://127.0.0.1:8080/tests/demo.html) with the extension loaded:
 
@@ -254,7 +274,7 @@ Not every price on every site is converted. When SOLify can't be sure, it leaves
 
 **Not read at all:**
 
-- Frames, closed shadow roots, canvas, images, SVG text, PDFs, text drawn by CSS, and Chrome's internal and Web Store pages.
+- Frames, closed shadow roots, canvas, images, SVG text, PDFs, text drawn by CSS, and the browser's own pages and add-on store.
 - A shadow root that a page attaches to an element *after* SOLify has scanned it (some lazily loaded web components) until that element is scanned again.
 - Menus, form fields, editable text, code, and buttons that act on an amount ("Pay $49").
 
@@ -272,12 +292,13 @@ Not every price on every site is converted. When SOLify can't be sure, it leaves
 - On React and Vue sites, SOLify waits for the page to load and go idle before the first change. If part of a page hydrates later than that, the framework may log a mismatch warning and re-render that part.
 - Changes made only through CSS to what is visible aren't noticed. If a page hides just part of a converted price that way, the SOL figure stays until a reload.
 - When a page rearranges pieces of text that run into each other (digits against digits, a stray `$` or `USD`), an amount or currency word can be left as written, or read differently than after a reload.
-- After the extension is reloaded or updated, open tabs return to USD on their next change. Reload a tab to convert it again.
+- After the extension is reloaded or updated, Chrome returns open tabs to USD on their next change. Reload a tab to convert it again. Firefox hands open tabs to the new version, and a price built from pieces loses its styling if you then restore it.
+- After SOLify is turned off in the browser's add-on settings or removed, tabs that Firefox already had open stay in SOL until they are reloaded.
 - Turning a site off applies to that exact hostname. Restore USD applies to the current page only and resets on navigation or reload.
 
 ## Roadmap
 
-BTC and ETH, more display modes, and Firefox support. None of these are built yet.
+BTC and ETH, and more display modes. None of these are built yet.
 
 ## License
 

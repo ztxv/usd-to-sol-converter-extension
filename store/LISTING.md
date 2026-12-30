@@ -1,7 +1,7 @@
 # Chrome Web Store listing
 
 Copy each block into the [developer dashboard](https://chrome.google.com/webstore/devconsole). Images are in `store/images/`.
-Build the upload with `sh scripts/package.sh` and re-render the images with `node scripts/render-store-images.cjs`.
+Build the upload with `sh scripts/package.sh` (it is the one ending in `-chrome.zip`) and re-render the images with `node scripts/render-store-images.cjs`.
 
 ## Store listing tab
 

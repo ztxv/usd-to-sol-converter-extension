@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const http = require('node:http');
-const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {open} = require(process.env.BROWSER === 'firefox' ? './firefox.cjs' : './chromium.cjs');
 const extension = path.resolve(__dirname, '..');
 (async () => {
   const server = http.createServer((req, res) => {
@@ -14,14 +14,10 @@ const extension = path.resolve(__dirname, '..');
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'solify-test-'));
-  let context;
+  let browser;
   try {
-    context = await chromium.launchPersistentContext(profile, {
-      channel: 'chromium', headless: true, executablePath: process.env.CHROMIUM_PATH,
-      args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`]
-    });
-    const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
-    const id = new URL(worker.url()).host;
+    browser = await open(extension, profile);
+    const {context, worker} = browser;
     await worker.evaluate(async () => chrome.storage.local.set({rate: {usd:99.82, updatedAt:Date.now(), provider:'Test fixture'}}));
     const page = await context.newPage();
     const errors = [];
@@ -140,10 +136,7 @@ const extension = path.resolve(__dirname, '..');
     });
     await page.waitForFunction(() => document.querySelectorAll('#bulk [data-solified]').length === 2000);
     await page.evaluate(() => document.getElementById('bulk').remove());
-    // Render the actual popup in a tab; emulate only the browser's active-tab selection.
-    const popup = await context.newPage();
-    await popup.addInitScript(({tabId, url}) => { chrome.tabs.query = async () => [{id:tabId,url}]; }, {tabId,url:page.url()});
-    await popup.goto(`chrome-extension://${id}/popup/popup.html`);
+    const popup = await browser.popup({id:tabId, url:page.url()});
     await popup.waitForFunction(() => document.getElementById('price').textContent.includes('$'));
     await popup.selectOption('#display','clean');
     await page.waitForFunction(() => !document.querySelector('#basic [data-solified] > [aria-hidden]'));
@@ -190,7 +183,7 @@ const extension = path.resolve(__dirname, '..');
     assert.deepEqual(errors, []);
     console.log('PASS: real MV3 loading, Amazon split/sale/original prices, delayed rendering and exact DOM restoration, parsing, dynamic DOM, idempotence, site updates, restoration, settings, popup controls, manual rate propagation, 2,000-node batch, offline behavior, financial protection.');
   } finally {
-    await context?.close();
+    await browser?.close();
     await new Promise(r => server.close(r));
     fs.rmSync(profile, {recursive:true,force:true});
   }

@@ -1,5 +1,6 @@
-// Layout, framework and safety fixtures run against the real extension in Chromium.
+// Layout, framework and safety fixtures run against the real extension in Chromium, or in Firefox.
 //   node tests/compat.cjs
+//   BROWSER=firefox node tests/compat.cjs
 //   EXTENSION_DIR=/path/to/other-build node tests/compat.cjs   (to show what a change fixed)
 // The quote is fixed at $100 per SOL, so $19.99 reads as 0.1999 SOL.
 const {test, before, after} = require('node:test');
@@ -455,9 +456,11 @@ test('settings changed while a page sat in the back/forward cache apply on retur
   const url = page.url();
   await app.goto(page, '<p>elsewhere</p>');
   await on({displayStyle: 'ticker'});
-  await page.goBack();
-  assert.equal(page.url(), url);
-  await until(() => text('#x'), '0.1000 $SOL');
+  // In Firefox, Playwright misses the end of a navigation that comes from the cache, so page.goBack() and
+  // locators would wait for it forever.
+  await page.evaluate(() => { setTimeout(() => history.back()); });
+  await page.waitForFunction(url => location.href === url &&
+    document.querySelector('#x').textContent === '0.1000 $SOL', url, {timeout: 5000});
 });
 test('an expired quote is replaced, or the page returns to USD', async () => {
   await off();
@@ -846,8 +849,29 @@ test('transparent text with no drawn copy is still converted, ready for when it 
   await until(() => text('#t'), 'Only 0.05000 SOL');
 });
 
-// Runs on its own browser: reloading the extension would break the shared one.
-test('after an extension reload the next page change returns the page to USD', async () => {
+// These run on their own browser: reloading the extension would break the shared one.
+// Chrome leaves the old copy running, cut off from the extension. Firefox ends it and starts the new one in open tabs.
+const firefox = process.env.BROWSER === 'firefox';
+test('after an extension reload Firefox hands open pages to the new copy', {skip: !firefox}, async () => {
+  const own = await launch({extension: process.env.EXTENSION_DIR, rate: 100});
+  try {
+    const tab = await own.context.newPage();
+    const shows = expected => tab.waitForFunction(expected => document.body.textContent === expected, expected, {timeout: 5000});
+    await own.settings({enabled: true, displayStyle: 'clean'});
+    await own.goto(tab, '<p>Was $5, now <span>$</span><span>19</span><span>.99</span></p>');
+    await shows('Was 0.05000 SOL, now 0.1999 SOL');
+    await own.worker.evaluate(() => chrome.runtime.reload()).catch(() => {});
+    await own.settings({enabled: true, displayStyle: 'ticker'});
+    await shows('Was 0.05000 $SOL, now 0.1999 $SOL');
+    await tab.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<p>New $7</p>'));
+    await shows('Was 0.05000 $SOL, now 0.1999 $SOLNew 0.07000 $SOL');
+    await own.settings({enabled: false});
+    await shows('Was $5, now $19.99New $7');
+  } finally {
+    await own.close();
+  }
+});
+test('after an extension reload Chrome returns the page to USD on its next change', {skip: firefox}, async () => {
   const own = await launch({extension: process.env.EXTENSION_DIR, rate: 100});
   try {
     const tab = await own.context.newPage();

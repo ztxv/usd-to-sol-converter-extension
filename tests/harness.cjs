@@ -1,9 +1,9 @@
-// Shared setup for tests that load the real unpacked extension in Chromium.
+// Shared setup for tests that load the real extension. BROWSER=firefox runs them in Firefox instead of Chromium.
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const http = require('node:http');
-const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {open} = require(process.env.BROWSER === 'firefox' ? './firefox.cjs' : './chromium.cjs');
 
 async function launch({extension, rate = 100} = {}) {
   extension = path.resolve(extension || path.join(__dirname, '..'));
@@ -18,11 +18,7 @@ async function launch({extension, rate = 100} = {}) {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'solify-test-'));
-  const context = await chromium.launchPersistentContext(profile, {
-    channel: 'chromium', headless: true, executablePath: process.env.CHROMIUM_PATH,
-    args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`]
-  });
-  const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+  const {context, worker, id, close} = await open(extension, profile);
   // No test may depend on a live market price.
   await worker.evaluate(() => { globalThis.fetch = async () => { throw new Error('Network disabled in tests'); }; });
   const seedRate = (usd, updatedAt) => worker.evaluate(
@@ -31,8 +27,7 @@ async function launch({extension, rate = 100} = {}) {
   await seedRate(rate);
   const wrap = body => /^\s*<!doctype/i.test(body) ? body : `<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body>${body}</body></html>`;
   return {
-    extension, context, worker, origin, seedRate,
-    id: new URL(worker.url()).host,
+    extension, context, worker, id, origin, seedRate,
     settings: patch => worker.evaluate(settings => chrome.storage.local.set({settings}), patch),
     async goto(page, body, pathname) {
       const url = pathname || `/fixture-${++next}`;
@@ -47,7 +42,7 @@ async function launch({extension, rate = 100} = {}) {
       }, type);
     },
     async close() {
-      await context.close();
+      await close();
       await new Promise(resolve => server.close(resolve));
       fs.rmSync(profile, {recursive: true, force: true});
     }

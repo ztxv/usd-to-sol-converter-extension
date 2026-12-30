@@ -6,6 +6,10 @@
 
 - SOLify has its own logo: a price tag. The small Solana mark still appears next to converted prices.
 
+### Added
+
+- A Firefox build, for Firefox 140 and later. It is the same extension with a manifest Firefox accepts.
+
 ## 1.5.6
 
 ### Fixed
