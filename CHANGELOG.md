@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.7
+
+### Changed
+
+- SOLify has its own logo: a price tag. The small Solana mark still appears next to converted prices.
+
 ## 1.5.6
 
 ### Fixed

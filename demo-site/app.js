@@ -87,7 +87,7 @@
           <p class="m-acct-sub" data-changing>Available credit: $2,400.00</p>
           <div class="m-dyn" data-dyn></div>
           <div class="m-protect">
-            <img src="assets/solana.svg" alt="" width="18" height="14">
+            <img src="assets/logo.svg" alt="" width="18" height="18">
             <p><b>Protected site.</b> SOLify has a built-in list of banks, brokers, exchanges, payment apps and tax portals where it never changes anything, so you don't misread a real balance. The list can't be overridden. In this demo, <code>bank.example</code> stands in for it.</p>
           </div>
         </div>`

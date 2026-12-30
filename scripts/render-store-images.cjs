@@ -10,7 +10,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname, '..');
 const out = path.join(root, 'store', 'images');
 const read = (file, type) => `data:${type};base64,${fs.readFileSync(path.join(root, file)).toString('base64')}`;
-const LOGO = read('assets/solana.svg', 'image/svg+xml');
+const LOGO = read('assets/logo.svg', 'image/svg+xml');
 const FONT = `@font-face{font-family:Inter;src:url(${read('scripts/fonts/inter-latin-wght-normal.woff2', 'font/woff2')}) format('woff2');font-weight:100 900}
 *{box-sizing:border-box;margin:0}body{font-family:Inter,sans-serif;-webkit-font-smoothing:antialiased}`;
 const RATE = 99.82; // the same illustration rate as the popup's preview and the README
@@ -65,7 +65,7 @@ const css = `<style>${FONT}
   h1{font-weight:800;letter-spacing:-.045em;line-height:1.04;font-size:56px}
   h1 span{background:linear-gradient(100deg,#00ffa3,#6fd6ff 50%,#b18cff);-webkit-background-clip:text;color:transparent;padding-bottom:.1em}
   .sub{color:#c0bccb;font-size:23px;line-height:1.42;margin-top:12px}
-  .brand{display:flex;align-items:center;gap:.36em;font-weight:800;letter-spacing:-.035em}.brand img{height:.86em}.brand i{font-style:normal;color:#a98bfa}
+  .brand{display:flex;align-items:center;gap:.36em;font-weight:800;letter-spacing:-.035em}.brand img{height:.95em}.brand i{font-style:normal;color:#a98bfa}
   .window{position:absolute;border-radius:16px;overflow:hidden;border:1.5px solid #3b3549;box-shadow:0 30px 80px rgba(0,0,0,.55);background:#1b1a20}
   .bar{height:42px;display:flex;align-items:center;gap:16px;padding:0 16px;font-size:14px;color:#d6d2de}
   .bar div{display:flex;gap:7px}.bar div i{width:11px;height:11px;border-radius:50%;background:#ff5f57}.bar div i+i{background:#febc2e}.bar div i+i+i{background:#28c840}

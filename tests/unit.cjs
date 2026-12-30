@@ -215,5 +215,7 @@ test('demo site engine copies match the extension source', () => {
     assert.equal(fs.readFileSync(path.join(root, 'demo-site/engine', copy), 'utf8'), fs.readFileSync(path.join(root, source), 'utf8'),
       `demo-site/engine/${copy} is stale. Copy ${source} over it.`);
   }
-  assert.equal(fs.readFileSync(path.join(root, 'demo-site/assets/solana.svg'), 'utf8'), fs.readFileSync(path.join(root, 'assets/solana.svg'), 'utf8'));
+  for (const image of ['assets/solana.svg', 'assets/logo.svg']) {
+    assert.equal(fs.readFileSync(path.join(root, 'demo-site', image), 'utf8'), fs.readFileSync(path.join(root, image), 'utf8'));
+  }
 });
