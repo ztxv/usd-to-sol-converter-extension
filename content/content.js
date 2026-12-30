@@ -67,9 +67,11 @@
   async function sync() {
     clearTimeout(retryTimer);
     if (!alive() || !eligible()) return page.stop();
+    // Ask for the quote while the page is still loading.
+    const early = fresh(rate) ? null : requestRate();
     await settled;
     if (!fresh(rate)) {
-      const next = await requestRate();
+      const next = await (early || requestRate());
       if (next) rate = next;
     }
     if (!eligible()) return page.stop();

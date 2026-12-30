@@ -113,7 +113,6 @@ const unrelated = {
   'prices in options and inputs': '<select><option>$10</option></select><input value="$10"><textarea>$10</textarea>',
   'code viewers and rendered math': '<div class="blob-code">echo $1 $2</div><div class="monaco-editor"><span>$1</span></div><span class="katex">$1</span><div role="code">$5</div>',
   'payment form with a card field': '<form><p>Total: $49.99</p><p><span>$</span><span>5</span></p><input autocomplete="cc-number"></form>',
-  'decorative copy hidden from assistive technology': '<span aria-hidden="true">$99</span>',
   'split price inside a link with its own footnote link': '<p><span>$</span><a href="#1">19</a></p>'
 };
 for (const [name, html] of Object.entries(unrelated)) {
@@ -255,7 +254,7 @@ test('prices in menus, tabs and dialogs convert when they are opened', async () 
 });
 test('prices in page regions marked aria-hidden behind a dialog are still converted', async () => {
   await load('<main aria-hidden="true"><p>Shoes $115</p></main> <div><i aria-hidden="true">$99</i></div>');
-  await until(() => text('#t'), 'Shoes 1.150 SOL $99');
+  await until(() => text('#t'), 'Shoes 1.150 SOL 0.9900 SOL');
   await load('<p>Socks $14</p>', {enabled: false});
   await page.evaluate(() => t.setAttribute('aria-hidden', 'true'));
   await on();
@@ -677,9 +676,8 @@ const drawn = '<div aria-hidden="true"><span aria-hidden="true">$</span><span>6<
 test('a price with a second aria-hidden inside its hidden half is converted', async () => {
   await roundTrip(`${spoken}<div><span class="sr">$6.26</span>${drawn}</div>`, '$6.260.06260 SOL');
 });
-test('nested aria-hidden without a spoken copy stays in USD', async () => {
-  await untouched(`${spoken}<div>${drawn}</div>`);
-  await untouched(`${spoken}<div><div aria-hidden="true"><span class="sr">$6.26</span>${drawn}</div></div>`);
+test('a drawn price is converted even when nothing speaks it', async () => {
+  await roundTrip(`${spoken}<div>${drawn}</div>`, '0.06260 SOL');
 });
 
 // Airbnb: the drawn price sits a wrapper deeper than its spoken copy, and is marked aria-hidden twice.
@@ -698,8 +696,39 @@ test('the spoken copy still stays in USD when it is read again after its drawn h
   await page.waitForTimeout(200);
   assert.equal(await text('#t'), '6.930 SOL for 2 nights$693 for 2 nights total');
 });
-test('a wrapped aria-hidden price whose spoken neighbour names another amount stays in USD', async () => {
-  await untouched(stay('$693', 'Rated 5 out of 5'));
+// Markup from the sites themselves (December 2026).
+const walmart = (word, dollars, cents) => `<span style="font-size:24px;margin-right:4px">${word}</span>` +
+  `<span style="font-size:14px;vertical-align:.65ex">$</span><span style="font-size:24px">${dollars}</span><span style="font-size:14px;vertical-align:.75ex">${cents}</span>`;
+test('Walmart: a split price straight after a word in its own element', async () => {
+  await roundTrip(`<div aria-hidden="true">${walmart('Now', 199, '00')}</div>`, 'Now1.990 SOL');
+  await roundTrip(`<div>${walmart('More options from', 144, 99)}</div> <s aria-hidden="true">$249.00</s>`, 'More options from1.450 SOL 2.490 SOL');
+  await untouched(walmart('CA', 199, '00') + walmart('CAD', 199, '00'));
+});
+test('Booking: an aria-hidden price with no spoken copy', async () => {
+  await roundTrip('<div><div>Per night</div><span aria-hidden="true">$98</span></div>', 'Per night0.9800 SOL');
+  await roundTrip('<div aria-hidden="true"><div aria-hidden="true"><s>\n$320\n</s></div><div aria-hidden="true"><span>\n$255\n</span></div></div>', '3.200 SOL 2.550 SOL');
+});
+test('CoinGecko: a price that counts its zeros in a subscript', async () => {
+  await roundTrip('<td><span>$0.0<sub title="$0.000003065">5</sub>3065</span></td>', '0.0₇3065 SOL');
+  await untouched('<p>CA$0.0<sub>5</sub>4346</p><p>$0.0<sub>5</sub></p>');
+});
+test('Zillow: a popup that is in place but invisible, then revealed by a stylesheet', async () => {
+  await load('<style>.wait{visibility:hidden}</style><div id="pop" class="wait"><span>$195,000</span> <b><span>$</span><span>19</span><sup>99</sup></b></div>');
+  await page.waitForTimeout(100);
+  await page.evaluate(() => { document.querySelector('#pop').className = ''; });
+  await until(() => text('#pop'), '1,950.00 SOL 0.1999 SOL');
+});
+test('a price is made smaller where its box would cut it off, and only there', async () => {
+  const size = selector => page.locator(`${selector} [data-solified]`).evaluate(span =>
+    [parseFloat(getComputedStyle(span).fontSize) / parseFloat(getComputedStyle(span.parentElement).fontSize), span.getBoundingClientRect().right <= span.closest('.card').getBoundingClientRect().right + 1]);
+  const card = (id, width, html, extra = '') => `<div id="${id}" class="card" style="width:${width}px;overflow:hidden;font:40px Arial;${extra}">${html}</div>`;
+  await load(card('tight', 190, '<b>$5</b>') + card('wide', 600, '<b>$5</b>') + card('scrolls', 100, '<b>$5</b>', 'overflow:auto') +
+    card('slides', 300, '<div style="width:900px;display:flex"><div style="width:200px">A</div><div style="width:500px"><b>$5</b></div></div>'));
+  await until(() => page.locator('#t [data-solified]').count(), 4);
+  await page.waitForTimeout(100);
+  const [ratio, inside] = await size('#tight');
+  assert.ok(ratio < 1 && ratio >= 0.6 && inside, `${ratio} ${inside}`);
+  for (const id of ['#wide', '#scrolls', '#slides']) assert.equal((await size(id))[0], 1, id);
 });
 
 // Airbnb's room cards and its "From $547" are buttons that only show a price.

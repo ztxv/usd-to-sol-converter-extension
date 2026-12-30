@@ -110,16 +110,8 @@
   // Stores often pair a styled copy of a price (aria-hidden) with a spoken copy (visually hidden).
   // The two are usually siblings. Airbnb wraps the drawn half a few levels deeper, and there the
   // numbers must agree too, since a neighbour further out may belong to something else.
+  // aria-hidden by itself says nothing about what is on screen, so it never keeps a price in USD.
   const WRAPPERS = 3;
-  function hasSpokenTwin(element) {
-    if (element.matches('.a-price > *') ||
-      siblings(element).some(other => /\d/.test(other.textContent) && (clipped(other) || seeThrough(other)))) return true;
-    let wrapper = element.parentElement;
-    for (let level = 0; level < WRAPPERS && wrapper && PASSIVE.has(wrapper.localName); level++, wrapper = wrapper.parentElement) {
-      if (siblings(wrapper).some(other => covers(other, element) && (clipped(other) || seeThrough(other)))) return true;
-    }
-    return false;
-  }
   function hasStyledTwin(element) {
     const nearby = siblings(element);
     if (nearby.some(other => other.getAttribute('aria-hidden') === 'true' && /\d/.test(other.textContent))) return true;
@@ -129,27 +121,13 @@
       return wrapper === other && covers(element, drawn);
     }));
   }
-  // Dialog libraries mark whole page regions aria-hidden while they are still on screen, which says
-  // nothing about the prices inside them.
-  const isPageRegion = element =>
-    element.localName === 'main' || element === document.body || element.parentElement === document.body;
-  // Otherwise aria-hidden content is converted only when it is the visible half of such a pair.
-  // The pair covers whatever is inside it: Temu marks the "$" aria-hidden a second time.
-  function ariaAllowed(node) {
-    let unexplained = false;
-    for (let hidden = elementOf(node).closest('[aria-hidden="true"]'); hidden;
-      hidden = hidden.parentElement?.closest('[aria-hidden="true"]')) {
-      if (hasSpokenTwin(hidden)) unexplained = false;
-      else if (!isPageRegion(hidden)) unexplained = true;
-    }
-    return !unexplained;
-  }
   // 'visible', 'hidden' (not on screen), or 'spoken' (the screen-reader half of a pair, left in USD).
   function presentation(node) {
     let element = elementOf(node);
     while (element.parentElement && getComputedStyle(element).display === 'contents') element = element.parentElement;
-    const {visibility} = getComputedStyle(element);
-    if (visibility !== 'visible' || element.getClientRects().length === 0) return 'hidden';
+    // Invisible text that already has its place on the page is converted, ready for when it is revealed:
+    // nothing reports a change of visibility made by a stylesheet.
+    if (element.getClientRects().length === 0) return 'hidden';
     for (let level = 0; element && level < 3; level++, element = element.parentElement) {
       if (clipped(element)) return hasStyledTwin(element) ? 'spoken' : 'visible';
       if (seeThrough(element) && hasStyledTwin(element)) return 'spoken';
@@ -226,6 +204,9 @@
     return Boolean(small && a && b && a.bottom - b.bottom > a.height * 0.15);
   }
 
+  const lowered = node => Boolean(node.parentElement.closest('sub')) ||
+    getComputedStyle(node.parentElement).verticalAlign === 'sub';
+
   const JOINT = /^\s*[.,]\s*$/;
   // Does the text next door change what this match says? ".99" or "M" after it, "CA" before it.
   function continues(node, side, match) {
@@ -260,7 +241,8 @@
   }
 
   // Text nodes of a small inline group, in order. null when it's too big to be one price.
-  function flatten(container) {
+  // visibility: that of the price itself. Text that differs from it isn't shown together with it.
+  function flatten(container, visibility) {
     const pieces = [];
     let texts = 0, elements = 0, length = 0;
     const visit = (parent, struck) => {
@@ -269,7 +251,7 @@
           if (!child.data) continue;
           if (++texts > LIMIT.texts || (length += child.data.length) > LIMIT.length) return false;
           let ghost = false;
-          if (child.parentElement && getComputedStyle(child.parentElement).visibility !== 'visible') {
+          if (child.parentElement && getComputedStyle(child.parentElement).visibility !== visibility) {
             // Amazon keeps a real but invisible decimal point between dollars and cents.
             if (!/^\s*[.,]\s*$/.test(child.data)) continue;
             ghost = true;
@@ -320,6 +302,13 @@
         const spaced = before.length < text.length || /^\s/.test(data);
         const where = placement(previous.node, piece.node);
         const digits = /\d$/.test(before) && /^\s*\d/.test(data);
+        // "$0.0" + subscript 5 + "3065" is how crypto sites write $0.000003065. Say so to the detector.
+        if (where !== 'apart' && /\$\s*0\.0$/.test(before) && /^\s*\d{1,2}\s*$/.test(data) && lowered(piece.node)) {
+          const from = data.search(/\S/);
+          add(data.trim().replace(/\d/g, digit => String.fromCharCode(0x2080 + Number(digit))), piece, from);
+          previous = piece;
+          return;
+        }
         if (where === 'apart' || previous.struck !== piece.struck) add('\u0001');
         else if (digits && /^\s*\d{2}\s*$/.test(data) && !/\.\d*$/.test(before) && raised(piece.node, previous.node)) {
           // Superscript cents: "$19" + "99" reads as $19.99.
@@ -330,6 +319,8 @@
           previous = piece;
           return;
         } else if (!spaced && where === 'spaced') add(' ');
+        // A word in an element of its own before the "$", as in "Now" + "$" + "199". Shorter ones may be "CA$".
+        else if (!spaced && /[A-Za-z]{3}$/.test(before) && /^\$/.test(data)) add(' ');
         // Two runs of digits with no visible reason to join them: "_" makes the detector refuse.
         else if (!spaced && digits) add('_');
         else if (!spaced && ((/[A-Za-z]$/.test(before) && /^\d/.test(data)) || (/\d$/.test(before) && /^usd/i.test(data)))) add(' ');
@@ -364,7 +355,7 @@
       const seen = peek(current);
       if (seen === 'big') break;
       if (seen === 'none') continue;
-      const pieces = flatten(current);
+      const pieces = flatten(current, getComputedStyle(elementOf(node)).visibility);
       if (!pieces) break;
       const origin = pieces.findIndex(piece => piece.node === node);
       if (origin < 0) continue;
@@ -377,7 +368,7 @@
         if (from.piece === to.piece || origin < from.piece.index || origin > to.piece.index) continue;
         if (/^usd/i.test(match.original) && claimed(pieces, from)) continue;
         const span = pieces.slice(from.piece.index, to.piece.index + 1);
-        if (span.some(piece => blocked(piece.node, forms) || !ariaAllowed(piece.node))) continue;
+        if (span.some(piece => blocked(piece.node, forms))) continue;
         // The number may carry on past this container.
         if (/^[.,]?\s*$/.test(text.slice(match.end)) && continues(to.piece.node, 'nextSibling', match)) continue;
         // The converted label takes the styling of the first digit, which is usually the large part.
@@ -432,7 +423,7 @@
         neighbor(node, 'nextSibling');
       if (!next || !unitAfter.test(next.node.data) || placement(node, next.node) === 'apart') break;
       const blanks = blanksBetween(node, next.node);
-      if (!blanks || [...blanks, next.node].some(other => blocked(other, forms) || !ariaAllowed(other)) ||
+      if (!blanks || [...blanks, next.node].some(other => blocked(other, forms)) ||
         presentation(next.node) !== 'visible') break;
       const gap = blanks.map(blank => blank.data).join('');
       const offset = data.length + gap.length;
@@ -454,7 +445,7 @@
 
   // What to do with a text node that mentions dollars: null, {hidden: element} or {parts}.
   function plan(node, options, forms) {
-    if (!node.isConnected || blocked(node, forms) || !ariaAllowed(node)) return null;
+    if (!node.isConnected || blocked(node, forms)) return null;
     const {data} = node;
     let matches = detect(data, options);
     // A match at the edge of its node may be only part of the price the page shows.

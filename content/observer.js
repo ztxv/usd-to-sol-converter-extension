@@ -258,11 +258,14 @@
         if (plan?.hidden) appearances.observe(plan.hidden);
         else if (plan) plans.push(plan);
       }
+      const converted = [];
       for (const plan of plans) {
         if (!contested(plan) && converter.apply(plan, rate(), settings())) {
+          converted.push(plan.parts[0].node);
           for (const {node} of plan.parts) if (node.parentElement) appearances.unobserve(node.parentElement);
         }
       }
+      if (converted.length) converter.fitAll(converted);
     }
     function flush() {
       timer = null;

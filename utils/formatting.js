@@ -17,6 +17,11 @@
     }
     const digits = mode === 'meme' ? 2 : value >= 100 ? 2 : value >= 1 ? 3
       : value >= 0.1 ? 4 : value >= 0.01 ? 5 : 6;
+    // Below 0.00001, count the zeros the way crypto sites do: 0.0₇5157 is 0.00000005157.
+    if (mode === 'normal' && value < 0.00001) {
+      const [, first, rest, power] = /^(\d)\.(\d{3})e-(\d+)$/.exec(value.toExponential(3));
+      return `0.0${String(power - 1).replace(/\d/g, digit => String.fromCharCode(0x2080 + Number(digit)))}${first}${rest}`;
+    }
     const floor = 10 ** -digits;
     if (value > 0 && value < floor / 2) return '<' + floor.toFixed(digits);
     return value.toLocaleString('en-US', {minimumFractionDigits: digits, maximumFractionDigits: digits});

@@ -72,7 +72,7 @@
           <p>Seed investors expected a $2.5M round, and resellers already list invites at $20–$40.</p>
           <p>Developers can read the price the usual way:</p>
           <pre class="m-code"><code>const price = "$9.99"; // code is never touched</code></pre>
-          <p class="m-small">Rounding error of the year: $0.000001. SOLify shows it as less than the smallest amount it can display, rather than zero.</p>
+          <p class="m-small">Rounding error of the year: $0.000001. SOLify counts the zeros for you, rather than showing zero.</p>
         </article>`
     },
     bank: {

@@ -43,7 +43,7 @@ It's for fun and display only. There's no wallet, no account and no trading. You
 - **Reads real-world prices.** `$5`, `$1,299.99`, `US$49`, `49 USD`, `$10–$20`, `$2.5M`, `$19.99/mo` and more. See [what gets converted](#what-gets-converted).
 - **Reads prices built from pieces.** Stores often draw `$19⁹⁹` as three or four elements. SOLify reads them as one price when they sit together on screen.
 - **Three display styles.** **Logo** (inline Solana mark, the default), **Clean** (`1.002 SOL`) and **Ticker** (`1.002 $SOL`).
-- **Three precision modes.** **Meme** (2 decimals), **Normal** (adapts to the size of the amount) and **Degen** (every digit JavaScript gives you). From a million SOL up, Meme and Normal shorten the number (`34.45M SOL`). Tiny amounts show as `<0.000001 SOL` instead of a misleading zero, and `$0` shows as `0 SOL`.
+- **Three precision modes.** **Meme** (2 decimals), **Normal** (adapts to the size of the amount) and **Degen** (every digit JavaScript gives you). From a million SOL up, Meme and Normal shorten the number (`34.45M SOL`). Below 0.00001 SOL, Normal counts the zeros (`0.0₇5157 SOL` is 0.00000005157), and Meme shows `<0.01 SOL` instead of a misleading zero, and `$0` shows as `0 SOL`.
 - **Hover for the original.** Every converted amount keeps its original USD text in a tooltip.
 - **Restores exactly.** *Restore USD on this page* puts back the original text, character for character. The page's own text nodes are never replaced, so frameworks keep working with them.
 - **Keeps up with live pages.** Prices a site adds, changes or re-renders later are picked up in small batches, without polling.
@@ -56,6 +56,7 @@ It's for fun and display only. There's no wallet, no account and no trading. You
 | --- | --- |
 | `$5` `$5.00` `$.99` `$1,299.99` `$ 49.99` | Converted |
 | `US$49.99` `US $49.99` `USD 49.99` `USD $49.99` `49.99 USD` `$49.99 USD` | Converted |
+| `$0.0₅3065` | Read as `$0.000003065`: the small digit counts the zeros |
 | `$10–$20` `$10 - $20` `$10-20` `$1-2M` | Both ends converted |
 | `$150K` `$2.5M` `$1.2B` `$3bn` `$1T` | The suffix is part of the amount |
 | `$100 million`, `$1.2 billion`, `$5 thousand`, `$2 bn` | The word is part of the amount: `$2 billion` is converted as 2,000,000,000 |
@@ -132,7 +133,7 @@ tests/                         Unit, provider, browser, framework, fuzz and perf
 | Primary | [Coinbase spot price](https://docs.cdp.coinbase.com/coinbase-business/track-apis/prices) | `api.coinbase.com/v2/prices/SOL-USD/spot` |
 | Fallback | [Kraken ticker](https://docs.kraken.com/api-reference/market-data/get-ticker-information) | `api.kraken.com/0/public/Ticker?pair=SOLUSD` |
 
-Both are public endpoints that need no key. Requests come only from the service worker, omit credentials and referrers, and time out after eight seconds. Quotes are cached for five minutes, simultaneous requests are merged into one, and refreshes are limited to one a minute.
+Both are public endpoints that need no key. Requests come only from the service worker, omit credentials and referrers, and time out after four seconds (Coinbase) or eight (Kraken). Quotes are used for five minutes; after that a page still starts with the recent quote while a new one is fetched. Simultaneous requests are merged into one, and refreshes are limited to one a minute.
 
 If both providers fail, SOLify keeps using a quote less than 15 minutes old and shows a warning in the popup. With no usable quote, pages stay in USD and SOLify retries after a minute. **It never invents a rate.** The result is a visual conversion, not a quote you can trade on.
 

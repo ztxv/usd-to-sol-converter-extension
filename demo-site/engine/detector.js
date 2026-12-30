@@ -1,7 +1,8 @@
 // Pure USD recognition: text in, matches out. No DOM access.
 (() => {
   // Separate the numeric grammar from currency markers. Never match a partial malformed number.
-  const amount = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?`;
+  // "0.0₅3065" counts the zeros after the point: 0.000003065.
+  const amount = String.raw`(?:0\.0[₀-₉]{1,2}\d+|(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)`;
   // Attached abbreviations only. Lowercase "m" and "b" are left out: they also mean minutes, meters and bytes.
   const scale = String.raw`(?:bn|[KkMBT])(?![A-Za-z0-9_])`;
   // Written-out units, part of the amount: "$2 billion" is two billion dollars.
@@ -44,7 +45,9 @@
   // "$2 to 3 billion", "$2 and $3 billion": a unit further along may cover this figure too.
   const unitLater = /^(?:\s*(?:[-–—]|,(?:\s*(?:and|or)(?=\s))?|(?:to|and|or)(?=\s))\s*\$?(\d[\d,]*(?:\.\d+)?))+\s*(?:thousand|million|billion|trillion|bn|tn)(?![A-Za-z])/i;
 
-  const toNumber = (text, suffix) => Number(text.replaceAll(',', '')) * scaleOf(suffix);
+  const spellOut = text => text.replace(/^0\.0([₀-₉]+)/, (_, zeros) =>
+    '0.' + '0'.repeat(Number([...zeros].map(digit => digit.charCodeAt(0) - 0x2080).join(''))));
+  const toNumber = (text, suffix) => Number(spellOut(text).replaceAll(',', '')) * scaleOf(suffix);
   const valid = value => Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER;
 
   // bareDollar: false skips a plain "$", for pages that price in another dollar currency.
@@ -63,7 +66,8 @@
       const before = head.slice(-1);
 
       // Identifiers, other currency prefixes (CA$), and the tail of a longer number.
-      if (/[\w$.,]/.test(before)) continue;
+      // A comma straight after a word is only punctuation: "10 pcs,$0.23/pc".
+      if (/[\w$.,]/.test(before) && !(raw.startsWith('$') && /[A-Za-z]{2},$/.test(head))) continue;
       // "+$5 shipping" is a price. "x+$5" is not.
       if (before === '+' && (plain !== undefined || !/(?:^|[\s(])\+$/.test(head))) continue;
       // Negative amounts stay in USD. A hyphen after another amount is a range: "$10-$20".
@@ -71,7 +75,7 @@
       // Currency pairs: "BTC/USD 97,000".
       if (before === '/' && /^usd/i.test(raw)) continue;
 
-      if (/^[\w$]/.test(rest)) continue;
+      if (/^[\w$₀-₉]/.test(rest)) continue;
       // "$1.2.3", "$1,23", "$1'299" and "$1.toFixed".
       if (/^[.,'’]\d/.test(rest) || /^\.[a-z_(]/.test(rest)) continue;
       // Thousands separated by a no-break or thin space: "$1 299" must not become "$1".

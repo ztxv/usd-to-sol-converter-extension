@@ -12,7 +12,7 @@ function setup(initial = {}, responses = []) {
     fetch: async (url, init) => {
       calls++;
       urls.push(url); options.push(init);
-      const response = responses.shift();
+      const response = await responses.shift();
       if (response instanceof Error || !response) throw new Error('Offline');
       return {ok:response.ok !== false, json:async () => {
         if (response.invalidJSON) throw new SyntaxError('Unexpected token <');
@@ -27,6 +27,7 @@ function setup(initial = {}, responses = []) {
   vm.runInNewContext(code,context);
   return {data, calls:() => calls, urls:() => urls, options:() => options, request:(type='GET_RATE') => new Promise(resolve => listener({type},{id:'test'},resolve))};
 }
+const settle = () => new Promise(resolve => setTimeout(resolve,20));
 const coinbase = usd => ({data:{amount:String(usd),base:'SOL',currency:'USD'}});
 test('deduplicates concurrent requests, persists and reuses cache', async () => {
   const app = setup({}, [coinbase(99.82)]);
@@ -53,13 +54,27 @@ test('one fallback provider after invalid primary data', async () => {
 test('both APIs failing keeps recent cache, expires old cache, retries later', async () => {
   for (const [age, expected] of [[6*60_000,true],[16*60_000,false]]) {
     const app = setup({rate:{usd:100,updatedAt:Date.now()-age}}, []);
+    assert.equal(Boolean((await app.request()).rate),expected);
+    await settle();
     const result = await app.request();
     assert.equal(Boolean(result.rate),expected);
     assert.ok(result.error);
-    await app.request(); assert.equal(app.calls(),2,'cooldown prevents fetch storm');
+    await settle(); assert.equal(app.calls(),2,'cooldown prevents fetch storm');
     app.data.nextAttempt = 0;
-    await app.request(); assert.equal(app.calls(),4,'later request retries');
+    await app.request(); await settle(); assert.equal(app.calls(),4,'later request retries');
   }
+});
+test('a page gets a recent quote at once while a slow provider is asked for a new one', async () => {
+  let answer;
+  const slow = new Promise(resolve => { answer = () => resolve(coinbase(100)); });
+  const app = setup({rate:{usd:90,updatedAt:Date.now()-6*60_000}}, [slow]);
+  assert.equal((await app.request()).rate.usd,90);
+  assert.equal((await app.request()).rate.usd,90,'also while it is still waiting');
+  const manual = app.request('REFRESH_RATE');
+  answer();
+  assert.equal((await manual).rate.usd,100,'a manual refresh waits for the new one');
+  assert.equal((await app.request()).rate.usd,100);
+  assert.equal(app.calls(),1);
 });
 test('failure without cache never fabricates a price', async () => {
   const app = setup();

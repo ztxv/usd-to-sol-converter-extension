@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.5.2
+
+### Fixed
+
+- A page no longer waits in USD while a new SOL price is fetched. It uses the recent quote and the next page gets the new one.
+- Sale prices written straight after a word, such as Walmart's "Now $199", are converted.
+- Visible prices marked `aria-hidden` are converted even without a screen-reader copy, as on Booking.com and in StockX carousels.
+- Prices that count their zeros, such as `$0.0₅3065` on CoinGecko, are read in full.
+- Popups that are loaded invisibly and then revealed are converted.
+- `10 pcs,$0.23/pc`, with no space after the comma, is converted.
+- A SOL amount that its box would cut off is shown in smaller text.
+
+### Changed
+
+- In Normal precision, amounts below 0.00001 SOL count their zeros (`0.0₇5157 SOL`) instead of showing `<0.000001 SOL`.
+
 ## 1.5.1
 
 ### Fixed

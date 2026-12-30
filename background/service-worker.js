@@ -3,34 +3,31 @@ const MAX_AGE = 15 * 60_000;
 const COOLDOWN = 60_000;
 let pending;
 let pendingForced;
+let refreshing;
 const usable = (rate, age) => rate && Number.isFinite(rate.usd) && rate.usd > 0 &&
   Number.isFinite(rate.updatedAt) && Date.now() >= rate.updatedAt && Date.now() - rate.updatedAt < age;
 
-async function getJSON(url) {
+async function getJSON(url, timeout) {
   const response = await fetch(url, {
-    signal: AbortSignal.timeout(8000), credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer'
+    signal: AbortSignal.timeout(timeout), credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer'
   });
   if (!response.ok) throw new Error('Price provider unavailable');
   return response.json();
 }
 async function fetchRate() {
   try {
-    const json = await getJSON('https://api.coinbase.com/v2/prices/SOL-USD/spot');
+    const json = await getJSON('https://api.coinbase.com/v2/prices/SOL-USD/spot', 4000);
     const usd = Number(json.data?.amount);
     if (json.data?.base !== 'SOL' || json.data?.currency !== 'USD' || !Number.isFinite(usd) || usd <= 0) throw new Error('Invalid price');
     return {usd, updatedAt: Date.now(), provider: 'Coinbase'};
   } catch {
-    const json = await getJSON('https://api.kraken.com/0/public/Ticker?pair=SOLUSD');
+    const json = await getJSON('https://api.kraken.com/0/public/Ticker?pair=SOLUSD', 8000);
     const usd = Number(Object.values(json.result || {})[0]?.c?.[0]);
     if (json.error?.length || !Number.isFinite(usd) || usd <= 0) throw new Error('Price unavailable');
     return {usd, updatedAt: Date.now(), provider: 'Kraken'};
   }
 }
-async function resolveRate(force) {
-  const {rate, nextAttempt = 0, rateError = null} = await chrome.storage.local.get(['rate', 'nextAttempt', 'rateError']);
-  if (!force && usable(rate, TTL)) return {rate, error: rateError};
-  // A wait longer than the cooldown means the clock has moved since it was saved.
-  if (Date.now() < nextAttempt && nextAttempt - Date.now() <= COOLDOWN) return {rate: usable(rate, MAX_AGE) ? rate : null, error: rateError || 'Please wait a moment before refreshing again.'};
+async function fetchAndStore(rate) {
   // Persist cooldown so worker restarts and many tabs cannot hammer the API.
   await chrome.storage.local.set({nextAttempt: Date.now() + COOLDOWN});
   try {
@@ -42,6 +39,19 @@ async function resolveRate(force) {
     await chrome.storage.local.set({rateError: error});
     return {rate: usable(rate, MAX_AGE) ? rate : null, error, fetched: true};
   }
+}
+async function resolveRate(force) {
+  const {rate, nextAttempt = 0, rateError = null} = await chrome.storage.local.get(['rate', 'nextAttempt', 'rateError']);
+  if (!force && usable(rate, TTL)) return {rate, error: rateError};
+  const recent = usable(rate, MAX_AGE);
+  // A wait longer than the cooldown means the clock has moved since it was saved.
+  const cooling = Date.now() < nextAttempt && nextAttempt - Date.now() <= COOLDOWN;
+  if (cooling && !refreshing) return {rate: recent ? rate : null, error: rateError || 'Please wait a moment before refreshing again.'};
+  refreshing ||= fetchAndStore(rate).finally(() => { refreshing = null; });
+  if (force || !recent) return refreshing;
+  // A slow provider must not hold up the page. Use the recent quote now, and have a new one for the next.
+  refreshing.catch(() => {});
+  return {rate, error: rateError};
 }
 function getRate(force = false) {
   if (!pending) {

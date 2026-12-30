@@ -41,7 +41,7 @@ const extension = path.resolve(__dirname, '..');
       });
     }, fs.readFileSync(path.join(__dirname, 'amazon.html'), 'utf8'));
     await wait(() => document.querySelector('#amazon-normal [aria-hidden="true"] [data-solified]'));
-    assert.equal(await page.locator('#amazon [data-solified]').count(), 3);
+    assert.equal(await page.locator('#amazon [data-solified]').count(), 5); // including the two visible prices that only screen readers skip
     for (const [id, usd] of [['normal',129.99], ['sale',99.99], ['original',149.99]]) {
       assert.equal(await page.locator(`#amazon-${id} [data-solified]`).getAttribute('data-original-usd'), `$${usd}`);
       assert.equal(await page.locator(`#amazon-${id} .a-offscreen`).textContent(), `$${usd}`);

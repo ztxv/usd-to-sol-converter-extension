@@ -29,7 +29,7 @@ test('precision, invalid rates, tiny positive values', () => {
   assert.equal(convert(100,99.82,'meme'), '1.00');
   assert.equal(convert(100,99.82,'degen'), String(100/99.82));
   assert.equal(convert(.5,100,'normal'), '0.005000');
-  assert.equal(convert(.000001,100,'normal'), '<0.000001');
+  assert.equal(convert(.000001,100,'normal'), '0.0₇1000');
   assert.equal(convert(.5,100,'meme'), '0.01');
   for (const rate of [0, -1, NaN, Infinity]) assert.equal(convert(100,rate), null);
   for (const mode of ['normal', 'meme', 'degen']) assert.equal(format(0, mode), '0');
@@ -54,7 +54,7 @@ test('price formats found across stores, articles and pricing pages', () => {
     ['US $49.99', [49.99]], ['USD 49.99', [49.99]], ['USD $49.99', [49.99]], ['USD$49.99', [49.99]],
     ['49.99 USD', [49.99]], ['$49.99 USD', [49.99]], ['usd 49.99', [49.99]], ['49.99 usd', [49.99]], ['Usd 5', [5]],
     ['$19.99/month', [19.99]], ['$19.99/mo', [19.99]], ['$10 per user', [10]], ['Starting at $29', [29]],
-    ['From $9.99', [9.99]], ['$49.99+', [49.99]], ['$0.000001', [0.000001]], ['(only $5)', [5]],
+    ['From $9.99', [9.99]], ['$49.99+', [49.99]], ['$0.000001', [0.000001]], ['$0.0₅3065 today', [0.000003065]], ['$0.0₁₂5', [5e-13]], ['$0.0₅', []], ['10 pcs,$0.23/pc', [0.23]], ['1,$5', []], ['f(a,$1)', []], ['(only $5)', [5]],
     ['“$5”, ‘$6’; $7! $8?', [5, 6, 7, 8]], ['Price:$5', [5]], ['[$5]', [5]], ['$5.', [5]], ['$5, then', [5]],
     ['+$10.00 shipping', [10]], ['(+$4)', [4]], ['$5/$10', [5, 10]], ['$3.459/gal', [3.459]], ['$1.50/oz', [1.5]],
     ['$100-million deal', [100e6]], ['A 49.99 USD-denominated fee', [49.99]]

@@ -46,6 +46,35 @@
     return render(span, rate, settings) ? span : null;
   }
 
+  // SOL amounts are often longer than the "$" ones they replace. Where a box would cut one off, make the
+  // text smaller. Reads every span before resizing any.
+  const SMALLEST = 0.6;
+  function room(span) {
+    const {left, right, width} = span.getBoundingClientRect();
+    if (!width) return 1;
+    const boxes = [];
+    for (let box = span.parentElement; box && boxes.length < 6; box = box.parentElement) boxes.push([box, box.getBoundingClientRect()]);
+    if (boxes.every(([, rect]) => rect.right >= right - 1)) return 1;
+    for (const [box, rect] of boxes) {
+      const {display, overflowX} = getComputedStyle(box);
+      if (display !== 'inline' && display !== 'contents' && overflowX !== 'visible') {
+        // Boxes that scroll show the rest anyway, and one that starts further right is another slide.
+        return /auto|scroll/.test(overflowX) || rect.right >= right - 1 || rect.right <= left ? 1 : (rect.right - left) / width;
+      }
+      // A wider box that is itself cut off, such as a carousel slide half out of view.
+      if (rect.right > right + 1) return 1;
+    }
+    return 1;
+  }
+  function fit(spans) {
+    for (const span of spans) span.style.setProperty('font-size', 'inherit', 'important');
+    const ratios = spans.map(room);
+    spans.forEach((span, i) => {
+      if (ratios[i] < 1) span.style.setProperty('font-size', `${Math.max(SMALLEST, Math.floor(ratios[i] * 100) / 100)}em`, 'important');
+    });
+  }
+  const spansOf = nodes => [...new Set(nodes.map(node => owners.get(node)).filter(Boolean))].flatMap(record => record.spans.map(({node}) => node));
+
   // For a price spread over several nodes: each element between a part and their common ancestor,
   // with where it sat. A page that moves one of these has taken the price apart.
   function wrappers(nodes) {
@@ -164,11 +193,13 @@
     for (const record of records) release(record);
   }
   function rerender(rate, settings) {
+    const shown = [];
     for (const record of records) {
       for (const {node} of record.spans) {
-        if (node.textContent === rendered.get(node).text) render(node, rate, settings);
+        if (node.textContent === rendered.get(node).text && render(node, rate, settings)) shown.push(node);
       }
     }
+    fit(shown);
   }
   // Undo conversions that have since become off limits, for example because a region turned editable.
   function restoreUnsafe(root) {
@@ -191,5 +222,6 @@
     return parent;
   }
 
-  globalThis.SolifyConverter = {apply, ownerOf, touch, unchanged, within, intact, release, restore, rerender, restoreUnsafe, adopt};
+  const fitAll = nodes => fit(spansOf(nodes));
+  globalThis.SolifyConverter = {apply, fitAll, ownerOf, touch, unchanged, within, intact, release, restore, rerender, restoreUnsafe, adopt};
 })();
