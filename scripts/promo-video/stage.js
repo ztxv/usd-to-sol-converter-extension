@@ -35,7 +35,7 @@ class Price {
     this.usd.style.visibility = a < 1 ? 'visible' : 'hidden';
     const pop = 1 + .14 * Math.sin(Math.PI * seg(p, .35, 1));
     this.sol.style.transform = p >= 1 ? 'none' : `perspective(6em) translateY(${.75 * (1 - back(b))}em) rotateX(${-88 * (1 - out(b))}deg) scale(${pop})`;
-    this.sol.style.opacity = seg(b, 0, .3);
+    this.sol.style.opacity = seg(b, .08, .35); // not while it is edge-on, a thin broken line
     this.sol.style.visibility = b > 0 ? 'visible' : 'hidden';
     const glow = seg(t, this.at, this.at + .16) * (1 - out(seg(t, this.at + .3, this.at + 1.1)));
     this.hl.style.opacity = glow * .85;
@@ -273,7 +273,7 @@ function render(t) {
     });
     rows.forEach((row, i) => {
       const p = seg(t, CUE.modes[i], CUE.modes[i] + .45), live = i === mode ? 1 : .6;
-      row.style.opacity = seg(p, 0, .3) * (i < mode ? mix(1, live, seg(t, CUE.modes[i + 1], CUE.modes[i + 1] + .2)) : 1);
+      row.style.opacity = seg(p, .06, .3) * (i < mode ? mix(1, live, seg(t, CUE.modes[i + 1], CUE.modes[i + 1] + .2)) : 1);
       row.lastChild.style.transformOrigin = '0 50%';
       row.lastChild.style.transform = `perspective(500px) translateY(${50 * (1 - back(p))}px) rotateX(${-80 * (1 - out(p))}deg)`;
       row.firstChild.style.color = i === mode ? '#5ff5bf' : '#a19dad';
@@ -306,5 +306,25 @@ function render(t) {
     word.style.transform = `perspective(1200px) translateY(${.5 * (1 - back(name))}em) rotateX(${-70 * (1 - out(name))}deg)`;
     words('line', t, [27, 27.5]);
   }
+}
+// The YouTube thumbnail, 1280x720. The bottom right corner stays empty for YouTube's time stamp.
+function thumbnail() {
+  for (const scene of document.querySelectorAll('.scene')) scene.style.display = 'none';
+  $('grey').style.opacity = 0; $('glow').style.opacity = 1;
+  const pages = document.createElement('div');
+  pages.innerHTML = DATA.pages['shop.example'].usd + DATA.pages['shop.example'].sol;
+  const before = pages.querySelector('.split').textContent.replace(/(\d\d)$/, '.$1');
+  const after = pages.querySelector('[data-solified]').closest('body, div').querySelector('.split [data-solified]').outerHTML;
+  const el = document.createElement('div');
+  el.style.cssText = 'position:absolute;inset:0;width:1280px;height:720px;overflow:hidden';
+  el.innerHTML = `<div style="position:absolute;left:56px;top:44px;font-size:128px;font-weight:800;letter-spacing:-.05em;color:#8d8999;text-decoration:line-through;text-decoration-thickness:10px;text-decoration-color:#8d8999">${before}</div>
+    <div style="position:absolute;left:34px;top:218px;padding:14px 46px 22px 34px;border-radius:44px;background:linear-gradient(100deg,#00ffa3,#6fd6ff 50%,#b18cff);transform:rotate(-2.5deg);box-shadow:0 0 120px rgba(111,140,255,.5);z-index:2"><div style="background:#fff;margin:4px -12px 0 0;border-radius:30px;padding:10px 40px 16px 30px;color:#17171c;font-size:152px;font-weight:800;letter-spacing:-.05em;line-height:1.16;white-space:nowrap">${after}</div></div>
+    <div style="position:absolute;left:58px;top:548px;display:flex;align-items:center;gap:26px;font-size:92px;font-weight:800;letter-spacing:-.05em"><div style="width:112px;height:112px;border-radius:26px;overflow:hidden;box-shadow:0 0 0 2px rgba(255,255,255,.12)">${DATA.icon.replace('<svg', '<svg style="display:block;width:100%;height:100%"')}</div>SOLify</div>
+    <div id="thumbcard" style="position:absolute;right:-26px;top:36px;width:330px;transform:rotate(7deg)"></div>`;
+  $('stage').append(el);
+  const pic = wall['shop.example'].page.shadowRoot.querySelector('.pic').cloneNode(true);
+  pic.style.cssText += ';border-radius:36px;height:250px;display:grid;place-items:center;box-shadow:0 30px 80px rgba(0,0,0,.5)';
+  pic.firstChild.style.height = '230px';
+  $('thumbcard').append(pic);
 }
 setup().catch(error => { document.title = 'error'; console.error(error); });
