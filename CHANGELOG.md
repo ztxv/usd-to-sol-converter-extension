@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.8
+
+### Fixed
+
+- The popup no longer gets scrollbars when it shows a message, such as on pages SOLify can't change or after restoring USD. Seen in Firefox on Windows.
+
 ## 1.5.7
 
 ### Changed

@@ -144,6 +144,21 @@ const extension = path.resolve(__dirname, '..');
     await wait(() => document.querySelector('#million')?.textContent.includes('1.00M SOL'));
     await popup.locator('#restore').click();
     await wait(() => !document.querySelector('[data-solified]'));
+    // Browsers cap a popup at 600px and then add scrollbars. At its tallest, with both messages showing and
+    // the line height of Windows' Segoe UI, it must still fit.
+    await popup.waitForFunction(() => !document.getElementById('status').hidden);
+    const tallest = await popup.evaluate(() => {
+      const error = document.getElementById('rate-error');
+      const {hidden, textContent} = error;
+      error.hidden = false;
+      error.textContent = 'Couldn’t refresh. Using a recent cached quote.';
+      document.body.style.lineHeight = '1.33';
+      const {height} = document.querySelector('main').getBoundingClientRect();
+      document.body.style.lineHeight = '';
+      Object.assign(error, {hidden, textContent});
+      return height;
+    });
+    assert.ok(tallest <= 600, `the popup fits without scrolling, at ${tallest}px`);
     await popup.locator('#restore').click();
     await wait(() => document.querySelector('#basic [data-solified]'));
     await popup.locator('#site-enabled').uncheck();
