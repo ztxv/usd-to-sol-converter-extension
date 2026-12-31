@@ -12,7 +12,7 @@ zip -X -q "$chrome" manifest.json assets/logo.svg assets/solana.svg assets/icons
 cp "$chrome" "$firefox"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-node scripts/firefox-manifest.cjs > "$stage/manifest.json"
+cp manifest.firefox.json "$stage/manifest.json"
 (cd "$stage" && zip -X -q "$firefox" manifest.json)
 echo "$chrome"
 echo "$firefox"

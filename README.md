@@ -116,6 +116,7 @@ Firefox removes a temporary add-on when it closes. A permanent install has to co
 
 ```text
 manifest.json                  Manifest V3 registration and permissions
+manifest.firefox.json          The same for Firefox
 background/service-worker.js   Price requests, cache, request deduplication, cooldown
 content/
   detector.js                  USD recognition in a string (pure, no DOM)
@@ -220,7 +221,7 @@ The production code has no dependencies. After you edit it, click **Reload** on 
 
 CI runs every suite below except the timings in `perf.cjs`, in both browsers.
 
-**One codebase, two browsers.** Every file is shared. Only the manifest differs: `scripts/firefox-manifest.cjs` adds what Firefox needs to `manifest.json`, which stays the one to edit.
+**One codebase, two browsers.** Every file is shared. Only the manifest differs: `manifest.json` is Chrome's and `manifest.firefox.json` is Firefox's. The unit tests fail if anything but the Firefox-only parts differs.
 
 **Fast tests** (Node.js 18+):
 

@@ -28,7 +28,7 @@ SOLify the web. View dollar prices across the web in SOL.
 **Notes to reviewer**
 
 ```text
-No build step and no dependencies: the package holds the source files as written. The same code ships for Chrome, and only the manifest differs.
+No build step and no dependencies: the package holds the source files as written, with manifest.firefox.json as its manifest.json. The same code ships for Chrome, and only the manifest differs.
 
 To test, open any page with dollar prices, such as an online store. Prices change to SOL about a second after the page loads. Hover over one to see the original dollars.
 
@@ -40,4 +40,4 @@ This differs from the Chrome form, which also asks about data that stays on the 
 
 ## Later versions
 
-Upload the new `-firefox.zip` under the same add-on. The ID in `scripts/firefox-manifest.cjs` must never change: Mozilla would treat a different one as a new add-on.
+Upload the new `-firefox.zip` under the same add-on. The ID in `manifest.firefox.json` must never change: Mozilla would treat a different one as a new add-on.
