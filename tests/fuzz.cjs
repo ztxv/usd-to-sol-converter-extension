@@ -115,6 +115,9 @@ const driver = `
     await set(false);
     await app.goto(page, `<p id="ready">$1</p><div id="live"></div><div id="control" contenteditable="true"></div><script>${driver}</script>`);
     for (const spaced of [true, false]) for (const seed of seeds) {
+      // SOLify goes by what is on one line: "1,299 49.99 USD" is unclear, but not with a line break in it.
+      // Changes elsewhere move line breaks, so only a page too wide to wrap can match its fresh scan.
+      await page.setViewportSize({width: spaced ? 8000 : 1280, height: 720});
       await set(false);
       await page.waitForFunction(() => !ready.querySelector('[data-solified]'));
       await page.evaluate(([seed, spaced]) => window.setup(seed, spaced), [seed, spaced]);

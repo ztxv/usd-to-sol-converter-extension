@@ -1,6 +1,6 @@
 # SOLify privacy policy
 
-This policy covers the SOLify browser extension, version 1.5.0 and later.
+This policy covers the SOLify browser extension for Chrome and Firefox, version 1.5.0 and later.
 
 **SOLify never sends your data anywhere.** It reads pages on your device to convert their prices. It has no account, analytics, telemetry, advertising or server of its own, and it runs no remote code.
 
@@ -17,7 +17,7 @@ None of this is sent anywhere, and none is stored except the names of sites you 
 
 ## What it stores
 
-SOLify saves the following with Chrome's local extension storage, on your device only. Nothing is synced.
+SOLify saves the following with the browser's local extension storage, on your device only. Nothing is synced.
 
 - Your settings: on or off, display style, precision, and whether to show the original on hover.
 - The hostnames of sites you turned SOLify off on.

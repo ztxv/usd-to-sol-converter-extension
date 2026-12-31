@@ -1,10 +1,18 @@
 #!/bin/sh
-# Builds the Chrome Web Store upload: the manifest and the files the extension uses, nothing else.
+# Builds the uploads for the Chrome Web Store and Firefox Add-ons: a manifest and the files the
+# extension uses, nothing else. Only the manifest differs between the two.
 set -eu
 cd "$(dirname "$0")/.."
 version=$(node -p "require('./manifest.json').version")
-out="dist/solify-$version.zip"
+chrome="$PWD/dist/solify-$version-chrome.zip"
+firefox="$PWD/dist/solify-$version-firefox.zip"
 mkdir -p dist
-rm -f "$out"
-zip -X -q "$out" manifest.json assets/logo.svg assets/solana.svg assets/icons/*.png background/*.js content/*.js popup/popup.* utils/*.js
-echo "$out"
+rm -f "$chrome" "$firefox"
+zip -X -q "$chrome" manifest.json assets/logo.svg assets/solana.svg assets/icons/*.png background/*.js content/*.js popup/popup.* utils/*.js
+cp "$chrome" "$firefox"
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+node scripts/firefox-manifest.cjs > "$stage/manifest.json"
+(cd "$stage" && zip -X -q "$firefox" manifest.json)
+echo "$chrome"
+echo "$firefox"
