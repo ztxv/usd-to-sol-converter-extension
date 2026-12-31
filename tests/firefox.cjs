@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const net = require('node:net');
 const path = require('node:path');
 const {firefox} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const manifest = require('../scripts/firefox-manifest.cjs');
+const manifest = require('../manifest.firefox.json');
 
 const ID = manifest.browser_specific_settings.gecko.id;
 const UUID = '11111111-2222-4333-8444-555555555555'; // fixed, so the popup has a known address

@@ -219,3 +219,11 @@ test('demo site engine copies match the extension source', () => {
     assert.equal(fs.readFileSync(path.join(root, 'demo-site', image), 'utf8'), fs.readFileSync(path.join(root, image), 'utf8'));
   }
 });
+test('the Firefox manifest matches the Chrome one except for what only Firefox needs', () => {
+  const {background, browser_specific_settings, ...firefox} = require('../manifest.firefox.json');
+  const {background: chrome, ...shared} = require('../manifest.json');
+  assert.deepEqual(firefox, shared);
+  assert.deepEqual(background, {scripts: [chrome.service_worker]});
+  // A different ID would be a new add-on to Mozilla, and its users would stop getting updates.
+  assert.equal(browser_specific_settings.gecko.id, 'solify@ztxv.github.io');
+});
