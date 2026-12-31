@@ -24,7 +24,7 @@ LEFT IN DOLLARS ON PURPOSE
 Known banks, brokers, exchanges and payment services, along with checkout pages and card forms. No list is complete, so you can switch off any other site yourself.
 
 PRIVATE
-No account, no wallet, no ads and no tracking. Pages are read on your device and never sent anywhere. The only thing SOLify downloads is the market price, from Coinbase, or Kraken as a backup.
+No account, no wallet, no ads and no tracking. Pages are read on your device and never sent anywhere. Only if you click Report a bug is the site's name passed to a GitHub form. The only thing SOLify downloads is the market price, from Coinbase, or Kraken as a backup.
 
 GOOD TO KNOW
 • Amounts are for display only. You still pay in the store's own currency.
@@ -66,13 +66,13 @@ Saves the user's settings, the sites they turned SOLify off on, and the latest S
 **activeTab**
 
 ```text
-When the user opens the popup, SOLify reads the current tab's address so it can show the site's name and its on/off switch.
+When the user opens the popup, SOLify reads the current tab's address so it can show the site's name and its on/off switch. If the user clicks Report a bug, it fills that name into the form.
 ```
 
 **Host permissions**
 
 ```text
-Prices can appear on any website, so the content script runs on http and https pages. It finds US dollar amounts in the page's text and shows them in SOL. All of this happens on the device, and no page content or address is sent anywhere. It leaves known financial sites, checkout pages and card forms alone, and the user can turn it off for any site.
+Prices can appear on any website, so the content script runs on http and https pages. It finds US dollar amounts in the page's text and shows them in SOL. All of this happens on the device, and no page content or address is sent anywhere. The one exception is the user's choice: Report a bug opens a GitHub form with the site's name filled in. It leaves known financial sites, checkout pages and card forms alone, and the user can turn it off for any site.
 
 api.coinbase.com and api.kraken.com are used only to download the current SOL price. Kraken is the backup.
 ```

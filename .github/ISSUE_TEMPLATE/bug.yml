@@ -1,0 +1,37 @@
+name: Report a bug
+description: A price SOLify missed or got wrong, or a site it broke.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for helping out! Reports are public, so leave out anything private.
+  - type: input
+    id: site
+    attributes:
+      label: Site
+      description: A link to the exact page helps a lot.
+      placeholder: example.com
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What went wrong?
+      options:
+        - A price stayed in dollars
+        - A price is wrong
+        - The page looks or works differently with SOLify on
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What did you see?
+      description: Which price was it, and what did you expect? Paste a screenshot here if you can, but not of orders, addresses or accounts.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Filled in when you come from the popup.
+      placeholder: SOLify 1.6.0, Chrome 140

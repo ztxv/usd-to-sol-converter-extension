@@ -109,6 +109,7 @@ Firefox removes a temporary add-on when it closes. A permanent install has to co
 | **This site** | Turn conversion off for the current hostname. The setting persists. |
 | **Restore USD** | Pause the current page until you resume or reload. |
 | **Refresh** | Fetch a new SOL price and apply it to every active page. |
+| **Report a bug** | Open a GitHub form with the site and version filled in. |
 
 <br clear="right">
 
@@ -152,7 +153,7 @@ If both providers fail, SOLify keeps using a quote less than 15 minutes old and 
 
 ## Privacy and permissions
 
-**No tracking, analytics, telemetry, accounts, browsing-history collection or remote code.** The only requests the extension makes are for the SOL price. Page content and URLs are never sent anywhere, though the price providers do see standard request details like your IP address.
+**No tracking, analytics, telemetry, accounts, browsing-history collection or remote code.** The only requests the extension makes on its own are for the SOL price. Page content and URLs are never sent anywhere (**Report a bug** passes the site's name to GitHub, only when you click it), though the price providers do see standard request details like your IP address.
 
 | Permission | Why |
 | --- | --- |
@@ -296,6 +297,10 @@ Not every price on every site is converted. When SOLify can't be sure, it leaves
 - After the extension is reloaded or updated, Chrome returns open tabs to USD on their next change. Reload a tab to convert it again. Firefox hands open tabs to the new version, and a price built from pieces loses its styling if you then restore it.
 - After SOLify is turned off in the browser's add-on settings or removed, tabs that Firefox already had open stay in SOL until they are reloaded.
 - Turning a site off applies to that exact hostname. Restore USD applies to the current page only and resets on navigation or reload.
+
+## Found a bug?
+
+Click **Report a bug** in the popup, or [open one here](https://github.com/ztxv/usd-to-sol-converter-extension/issues/new?template=bug.yml). A screenshot and a link to the page help the most.
 
 ## Roadmap
 

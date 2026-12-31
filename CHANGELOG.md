@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+### Added
+
+- **Report a bug** in the popup. It opens a short GitHub form with the site's name and your SOLify and browser versions filled in. Nothing is posted until you submit it.
+
 ## 1.5.9
 
 ### Fixed

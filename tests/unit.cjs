@@ -1,5 +1,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 require('../utils/formatting.js');
 require('../content/detector.js');
 require('../utils/settings.js');
@@ -218,6 +220,11 @@ test('demo site engine copies match the extension source', () => {
   for (const image of ['assets/solana.svg', 'assets/logo.svg']) {
     assert.equal(fs.readFileSync(path.join(root, 'demo-site', image), 'utf8'), fs.readFileSync(path.join(root, image), 'utf8'));
   }
+});
+test('the popup fills in fields the bug form has', () => {
+  const form = fs.readFileSync(path.join(__dirname, '../.github/ISSUE_TEMPLATE/bug.yml'), 'utf8');
+  for (const id of ['site', 'version']) assert.match(form, new RegExp(`^    id: ${id}$`, 'm'));
+  assert.match(fs.readFileSync(path.join(__dirname, '../popup/popup.html'), 'utf8'), /issues\/new\?template=bug\.yml"/);
 });
 test('the Firefox manifest matches the Chrome one except for what only Firefox needs', () => {
   const {background, browser_specific_settings, ...firefox} = require('../manifest.firefox.json');

@@ -28,7 +28,10 @@
       <label class="toggle-row hover-row"><span>Original on hover</span><input id="hover" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span></label>
     </section>
     <section class="site-section" aria-label="Current site"><label class="toggle-row"><span class="site-copy"><strong id="site">Current site</strong><small id="site-note">Allow conversion on this site</small></span><input id="site-enabled" type="checkbox" role="switch"><span class="switch" aria-hidden="true"></span></label></section>
-    <button id="restore" class="restore">↶ <span>Restore USD on this page</span></button>
+    <div class="actions">
+      <button id="restore" class="action">↶ <span>Restore USD on this page</span></button>
+      <a id="report" class="action" href="https://github.com/ztxv/usd-to-sol-converter-extension/issues/new?template=bug.yml" target="_blank" rel="noopener noreferrer" title="Opens a GitHub form with this site’s name filled in">Report a bug</a>
+    </div>
     <p id="status" class="notice" role="status" hidden></p>
     <footer><span class="privacy-dot"></span> No wallets. No tracking. Just SOL.</footer>
   </main>

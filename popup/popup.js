@@ -9,6 +9,15 @@
   let currentRate;
   let saveQueue = Promise.resolve();
   function notice(id, text) { $(id).textContent = text || ''; $(id).hidden = !text; }
+  // The form's site and version fields, filled in. It opens only on a click, and only posting it makes it public.
+  function reportUrl() {
+    const url = new URL($('report').href);
+    const [, name, version] = navigator.userAgent.match(/(Firefox|Edg|OPR)\/(\d+)/) || navigator.userAgent.match(/(Chrome)\/(\d+)/) || [];
+    const browser = name ? `, ${{Edg: 'Edge', OPR: 'Opera'}[name] || name} ${version}` : '';
+    url.searchParams.set('version', `SOLify ${chrome.runtime.getManifest().version}${browser}`);
+    if (host) url.searchParams.set('site', host);
+    return url.href;
+  }
   function paintSettings() {
     $('enabled').checked = settings.enabled;
     $('display').value = settings.displayStyle;
@@ -77,7 +86,8 @@
       } catch { notice('status', 'Reload this page to activate SOLify. Some browser pages cannot be changed.'); }
     } else notice('status', 'Open a normal website to use page controls.');
     paintSettings();
-    $('github-link')?.addEventListener('click', e => {
+    $('report').href = reportUrl();
+    for (const id of ['github-link', 'report']) $(id).addEventListener('click', e => {
       e.preventDefault();
       if (chrome?.tabs?.create) chrome.tabs.create({url: e.currentTarget.href});
       else window.open(e.currentTarget.href, '_blank', 'noopener,noreferrer');

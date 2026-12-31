@@ -32,10 +32,10 @@ No build step and no dependencies: the package holds the source files as written
 
 To test, open any page with dollar prices, such as an online store. Prices change to SOL about a second after the page loads. Hover over one to see the original dollars.
 
-SOLify runs on http and https pages because a price can appear on any website. Pages are read on the device and nothing about them is sent anywhere. The only requests are for the SOL price, to api.coinbase.com, or api.kraken.com if that fails.
+SOLify runs on http and https pages because a price can appear on any website. Pages are read on the device and nothing about them is sent anywhere. The only requests are for the SOL price, to api.coinbase.com, or api.kraken.com if that fails. Report a bug in the popup opens a GitHub form in a new tab with the site's hostname and the versions filled in, only when the user clicks it.
 ```
 
-The manifest declares that SOLify collects no data. Mozilla's setting covers data sent off the device, and SOLify sends none.
+The manifest declares that SOLify collects no data. Mozilla's setting covers data sent off the device, and SOLify sends none itself. **Report a bug** only opens a page the user asked for.
 This differs from the Chrome form, which also asks about data that stays on the device.
 
 ## Later versions

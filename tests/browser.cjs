@@ -138,6 +138,11 @@ const extension = path.resolve(__dirname, '..');
     await page.evaluate(() => document.getElementById('bulk').remove());
     const popup = await browser.popup({id:tabId, url:page.url()});
     await popup.waitForFunction(() => document.getElementById('price').textContent.includes('$'));
+    const report = new URL(await popup.evaluate(() => document.getElementById('report').href));
+    assert.equal(report.origin + report.pathname, 'https://github.com/ztxv/usd-to-sol-converter-extension/issues/new');
+    assert.equal(report.searchParams.get('site'), '127.0.0.1'); // the name alone: no path, no port
+    assert.match(report.searchParams.get('version'), new RegExp(`^SOLify ${require('../manifest.json').version.replaceAll('.', '\\.')}, (Chrome|Firefox) \\d+$`));
+    assert.deepEqual([...report.searchParams.keys()].sort(), ['site','template','version']);
     await popup.selectOption('#display','clean');
     await page.waitForFunction(() => !document.querySelector('#basic [data-solified] > [aria-hidden]'));
     await popup.selectOption('#precision','meme');
