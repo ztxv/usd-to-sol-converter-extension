@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.9
+
+### Fixed
+
+- The popup never shows a scrollbar, even with enlarged text.
+- The popup's text is the same size in Firefox as in Chrome. It was larger in Firefox.
+
 ## 1.5.8
 
 ### Fixed

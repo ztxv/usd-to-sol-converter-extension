@@ -4,10 +4,9 @@
   color:#eeeef5;
   background:#101115;
   font-size:13px;
-  /* Browsers cap a popup at 600px. Everything fits, unless the person has made text larger. */
+  /* Browsers cap a popup at 600px, and everything fits. With larger text it still scrolls, without a bar. */
   overflow-x:hidden;
-  scrollbar-width:thin;
-  scrollbar-color:#4a4260 #101115;
+  scrollbar-width:none;
 }
 
 * {
@@ -18,6 +17,8 @@ body {
   margin:0;
   width:352px;
   min-width:300px;
+  /* Chrome sets this size in extension popups. Firefox doesn't, so its text came out larger. */
+  font-size:75%;
 }
 
 main {
