@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.5.9
+
+### Fixed
+
+- The popup never shows a scrollbar, even with enlarged text.
+- The popup's text is the same size in Firefox as in Chrome. It was larger in Firefox.
+
+## 1.5.8
+
+### Fixed
+
+- The popup no longer gets scrollbars when it shows a message, such as on pages SOLify can't change or after restoring USD. Seen in Firefox on Windows.
+
 ## 1.5.7
 
 ### Changed

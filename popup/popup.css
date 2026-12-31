@@ -4,6 +4,9 @@
   color:#eeeef5;
   background:#101115;
   font-size:13px;
+  /* Browsers cap a popup at 600px, and everything fits. With larger text it still scrolls, without a bar. */
+  overflow-x:hidden;
+  scrollbar-width:none;
 }
 
 * {
@@ -14,12 +17,12 @@ body {
   margin:0;
   width:352px;
   min-width:300px;
-  max-height:600px;
-  overflow-y:auto;
+  /* Chrome sets this size in extension popups. Firefox doesn't, so its text came out larger. */
+  font-size:75%;
 }
 
 main {
-  padding:16px 22px 14px;
+  padding:14px 22px 12px;
 }
 
 header,.brand,.header-right,.market-top,.market-bottom,.coin,.toggle-row,.select-row,.preview,footer {
@@ -87,7 +90,7 @@ h1 {
 .tagline {
   color:#9695a5;
   font-size:10px;
-  margin:6px 0 15px;
+  margin:5px 0 12px;
 }
 
 .market {
@@ -133,7 +136,7 @@ h1 {
   letter-spacing:-1.6px;
   font-weight:650;
   font-variant-numeric:tabular-nums;
-  margin:9px 0 6px;
+  margin:7px 0 4px;
 }
 
 .market-bottom {
@@ -157,8 +160,7 @@ h1 {
 }
 
 .controls {
-  padding:20px 0 0;
-  padding-top:13px;
+  padding:11px 0 0;
 }
 
 .toggle-row {
@@ -232,12 +234,12 @@ h1 {
 .divider {
   height:1px;
   background:#29272f;
-  margin:12px 0 9px;
+  margin:10px 0 7px;
 }
 
 .select-row {
   justify-content:space-between;
-  margin:8px 0;
+  margin:6px 0;
 }
 
 .select-row label {
@@ -263,7 +265,7 @@ select {
   background:#19191e;
   border-radius:6px;
   padding:7px 9px;
-  margin:10px 0;
+  margin:8px 0;
 }
 
 .preview>span {
@@ -285,8 +287,8 @@ select {
 
 .site-section {
   border-top:1px solid #29272f;
-  margin-top:12px;
-  padding-top:12px;
+  margin-top:10px;
+  padding-top:10px;
 }
 
 .site-copy {
@@ -304,7 +306,7 @@ select {
 .restore {
   display:block;
   width:100%;
-  margin-top:12px;
+  margin-top:10px;
   border:1px solid #3b3549;
   border-radius:8px;
   background:#201c28;
@@ -334,7 +336,7 @@ footer {
   gap:6px;
   color:#8a8695;
   font-size:9px;
-  margin-top:12px;
+  margin-top:10px;
 }
 
 .privacy-dot {
@@ -348,8 +350,12 @@ footer {
   font-size:10px;
   line-height:1.5;
   color:#d5bd92;
-  margin:12px 0 0;
-  margin-top:9px;
+  margin:8px 0 0;
+}
+
+/* A message takes the footer's place, so the popup doesn't grow. */
+#status:not([hidden])+footer {
+  display:none;
 }
 
 [hidden] {
