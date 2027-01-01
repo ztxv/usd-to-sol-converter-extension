@@ -15,7 +15,9 @@ A Chrome and Firefox extension that shows every dollar price on the web in SOL. 
 ![Vanilla JS](https://img.shields.io/badge/vanilla-JS-F7DF1E?logo=javascript&logoColor=black)
 ![No tracking](https://img.shields.io/badge/tracking-none-8A63D2)
 
-### [**Add to Chrome**](https://chromewebstore.google.com/detail/solify/lklehhjieaodjedbekilecnpmbdnaejn) &nbsp;·&nbsp; [**▶ Try the live demo**](https://solify-extension.vercel.app/)
+<a href="https://chromewebstore.google.com/detail/solify/lklehhjieaodjedbekilecnpmbdnaejn"><img src="docs/buttons/add-to-chrome.png" height="48" alt="Add to Chrome"></a>
+&nbsp;
+<a href="https://solify-extension.vercel.app/"><img src="docs/buttons/live-demo.png" height="48" alt="Try the live demo"></a>
 
 [Install](#install) &nbsp;·&nbsp; [What gets converted](#what-gets-converted) &nbsp;·&nbsp; [How it works](#how-it-works) &nbsp;·&nbsp; [Privacy](#privacy-and-permissions) &nbsp;·&nbsp; [Demo site](#demo-site)
 
@@ -314,7 +316,7 @@ BTC and ETH, and more display modes. None of these are built yet.
 
 ## License
 
-The code is under the [MIT License](LICENSE). The Inter font in `scripts/fonts/` is under the SIL Open Font License, and the Solana logo is its owner's trademark, so neither is covered.
+The code is under the [MIT License](LICENSE). The Inter font in `scripts/fonts/` is under the SIL Open Font License, and the Solana and Chrome Web Store logos are their owners' trademarks, so none of these are covered.
 
 ## Disclaimer
 
