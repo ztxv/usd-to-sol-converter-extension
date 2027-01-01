@@ -19,4 +19,4 @@
 
 Wait for a version to be approved before uploading the next one. If a release turns out broken, fix it and ship a higher version: the stores don't accept the same number twice.
 
-Live in the [Chrome Web Store](https://chromewebstore.google.com/detail/solify/lklehhjieaodjedbekilecnpmbdnaejn). Firefox is waiting for its first review.
+Live in the [Chrome Web Store](https://chromewebstore.google.com/detail/solify/lklehhjieaodjedbekilecnpmbdnaejn). Firefox is waiting for its first review. Once it's approved, add its link next to the Chrome one in `README.md` and `demo-site/index.html`.

@@ -8,6 +8,7 @@
 
 A Chrome and Firefox extension that shows every dollar price on the web in SOL. At $99.82 per SOL, `$100 million` becomes `1.00M SOL`, and the rest of the sentence stays exactly as it was.
 
+[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/lklehhjieaodjedbekilecnpmbdnaejn?label=Chrome%20Web%20Store&logo=googlechrome&logoColor=white&color=8A63D2)](https://chromewebstore.google.com/detail/solify/lklehhjieaodjedbekilecnpmbdnaejn)
 [![Check extension](https://github.com/ztxv/usd-to-sol-converter-extension/actions/workflows/check.yml/badge.svg)](https://github.com/ztxv/usd-to-sol-converter-extension/actions/workflows/check.yml)
 ![Manifest V3](https://img.shields.io/badge/manifest-v3-4285F4?logo=googlechrome&logoColor=white)
 ![Dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen)
