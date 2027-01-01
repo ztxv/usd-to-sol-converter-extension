@@ -143,4 +143,14 @@
   });
   addEventListener('online', () => { failures = 0; if (!fresh(rate)) sync(); });
   loadSettings();
+  // Firefox can drop a change made just as the page opens: too late for the read above, too early for
+  // the listener. Look once more when the page has settled.
+  settled.then(() => setTimeout(async () => {
+    if (!alive()) return;
+    const stored = await chrome.storage.local.get('settings').catch(() => null);
+    const latest = stored && SolifySettings.normalize(stored.settings);
+    if (!latest || JSON.stringify(latest) === JSON.stringify(settings)) return;
+    settings = latest;
+    sync();
+  }, 1000));
 })();

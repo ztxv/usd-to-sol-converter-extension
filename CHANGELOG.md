@@ -6,6 +6,10 @@
 
 - **Report a bug** in the popup. It opens a short GitHub form with the site's name and your SOLify and browser versions filled in. Nothing is posted until you submit it.
 
+### Fixed
+
+- In Firefox, a setting changed just as a page opened could be ignored on that page until it was reloaded.
+
 ## 1.5.9
 
 ### Fixed
