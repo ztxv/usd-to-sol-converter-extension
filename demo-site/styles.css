@@ -350,6 +350,8 @@ textarea:focus { outline: none; border-color: #6d55a8; box-shadow: 0 0 0 3px rgb
 .perm dt { font-weight: 600; font-size: 14px; }
 .perm dd { margin: 0; color: #ada7b8; font-size: 14.5px; }
 .install .btn { margin-top: 8px; }
+.install-dev { font-size: 14px; }
+.install-dev a, .install-steps a { color: var(--violet-soft); text-decoration: underline; text-underline-offset: 3px; }
 .install-steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 10px; }
 .install-steps li { counter-increment: s; position: relative; padding: 16px 18px 16px 46px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-2); color: #d6d2de; font-size: 15px; overflow-wrap: anywhere; }
 .install-steps li::before { content: counter(s); position: absolute; left: 20px; top: 20px; font: 600 13px/1 var(--mono); color: var(--violet-soft); }

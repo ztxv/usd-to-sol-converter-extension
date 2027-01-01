@@ -63,3 +63,24 @@ jobs:
         env:
           FRAMEWORKS_DIR: ${{ runner.temp }}/frameworks
       - run: node tests/fuzz.cjs
+  # A new version on main becomes a GitHub release, with the zips to upload to the stores. See RELEASING.md.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [check, browser, firefox]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Release the version in the manifest, unless it's already out
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./manifest.json').version")
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "$version is already released."
+            exit 0
+          fi
+          sh scripts/package.sh
+          awk -v heading="## $version" '/^## /{on = $0 == heading; next} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          gh release create "v$version" dist/*.zip --target "$GITHUB_SHA" --title "SOLify $version" --notes-file "$RUNNER_TEMP/notes.md"

@@ -14,7 +14,7 @@ A Chrome and Firefox extension that shows every dollar price on the web in SOL. 
 ![Vanilla JS](https://img.shields.io/badge/vanilla-JS-F7DF1E?logo=javascript&logoColor=black)
 ![No tracking](https://img.shields.io/badge/tracking-none-8A63D2)
 
-### [**▶ Try the live demo at solify-extension.vercel.app**](https://solify-extension.vercel.app/)
+### [**Add to Chrome**](https://chromewebstore.google.com/detail/solify/lklehhjieaodjedbekilecnpmbdnaejn) &nbsp;·&nbsp; [**▶ Try the live demo**](https://solify-extension.vercel.app/)
 
 [Install](#install) &nbsp;·&nbsp; [What gets converted](#what-gets-converted) &nbsp;·&nbsp; [How it works](#how-it-works) &nbsp;·&nbsp; [Privacy](#privacy-and-permissions) &nbsp;·&nbsp; [Demo site](#demo-site)
 
@@ -75,26 +75,31 @@ A bare `$` means US dollars unless the page says otherwise. If the address ends 
 
 ## Install
 
-SOLify loads as an unpacked extension.
+### Chrome, Brave, Edge and other Chromium browsers
 
-### Chrome
+**[Add SOLify from the Chrome Web Store](https://chromewebstore.google.com/detail/solify/lklehhjieaodjedbekilecnpmbdnaejn)**, then reload any tabs that were already open. It updates by itself.
 
-1. [Download this repository as a ZIP](https://github.com/ztxv/usd-to-sol-converter-extension/archive/refs/heads/main.zip) and unzip it, or clone it.
-2. Open `chrome://extensions` and turn on **Developer mode** in the top-right corner.
-3. Click **Load unpacked** and select the folder that contains `manifest.json`.
-4. Pin SOLify from the Extensions menu, then reload any tabs that were already open.
-
-Visit any site with dollar prices. Click the SOLify icon to change settings. The folder has to stay on disk while Chrome uses it.
+Visit any site with dollar prices. Click the SOLify icon to change settings.
 
 ### Firefox
 
-Needs Firefox 140 or later on a computer. Firefox can't load the folder as it is, so build the package first (this needs Node.js):
+SOLify is waiting for review at Firefox Add-ons. Until it's listed there, Firefox can only load it [temporarily](#load-it-from-source).
 
-1. Run `sh scripts/package.sh`.
-2. Open `about:debugging#/runtime/this-firefox` and click **Load Temporary Add-on**.
-3. Select `dist/solify-<version>-firefox.zip`.
+### Load it from source
 
-Firefox removes a temporary add-on when it closes. A permanent install has to come from Firefox Add-ons, where SOLify isn't listed yet.
+For developers, or to try a version before the store has it. Turn off the store version first, so only one copy runs.
+
+**Chrome**
+
+1. [Download this repository as a ZIP](https://github.com/ztxv/usd-to-sol-converter-extension/archive/refs/heads/main.zip) and unzip it, or clone it.
+2. Open `chrome://extensions` and turn on **Developer mode** in the top-right corner.
+3. Click **Load unpacked** and select the folder that contains `manifest.json`. Keep the folder on disk while Chrome uses it.
+4. Reload any tabs that were already open.
+
+**Firefox** (140 or later, on a computer)
+
+1. Download the `-firefox.zip` from the [latest release](https://github.com/ztxv/usd-to-sol-converter-extension/releases/latest).
+2. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and select the zip. Firefox removes it when it closes.
 
 ## Settings
 
@@ -256,7 +261,7 @@ BROWSER=firefox node tests/browser.cjs
 
 Set `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH` to reuse existing tooling, and `SOLIFY_SCREENSHOTS` to save screenshots from `browser.cjs`. `compat.cjs` and `perf.cjs` accept `EXTENSION_DIR` to run against another build, and `fuzz.cjs` takes `FUZZ_SEEDS`, `FUZZ_STEPS` and `FUZZ_SEED`.
 
-**Store packages.** `scripts/package.sh` writes `dist/solify-<version>-chrome.zip` and `dist/solify-<version>-firefox.zip` with only the files the extension needs. What to enter in each store is in [`store/`](store).
+**Store packages.** `scripts/package.sh` writes `dist/solify-<version>-chrome.zip` and `dist/solify-<version>-firefox.zip` with only the files the extension needs. What to enter in each store is in [`store/`](store), and how to ship an update is in [RELEASING.md](RELEASING.md).
 
 **Local playground.** Run this from the repository root, then open [127.0.0.1:8080/tests/demo.html](http://127.0.0.1:8080/tests/demo.html) with the extension loaded:
 
@@ -300,7 +305,7 @@ Not every price on every site is converted. When SOLify can't be sure, it leaves
 
 ## Found a bug?
 
-Click **Report a bug** in the popup, or [open one here](https://github.com/ztxv/usd-to-sol-converter-extension/issues/new?template=bug.yml). A screenshot and a link to the page help the most.
+Click **Report a bug** in the popup (1.6.0 and later), or [open one here](https://github.com/ztxv/usd-to-sol-converter-extension/issues/new?template=bug.yml). A screenshot and a link to the page help the most.
 
 ## Roadmap
 

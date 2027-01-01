@@ -226,6 +226,10 @@ test('the popup fills in fields the bug form has', () => {
   for (const id of ['site', 'version']) assert.match(form, new RegExp(`^    id: ${id}$`, 'm'));
   assert.match(fs.readFileSync(path.join(__dirname, '../popup/popup.html'), 'utf8'), /issues\/new\?template=bug\.yml"/);
 });
+test('the newest changelog entry is the version in the manifest', () => {
+  const [, newest] = fs.readFileSync(path.join(__dirname, '../CHANGELOG.md'), 'utf8').match(/^## (.+)$/m);
+  assert.equal(newest, require('../manifest.json').version);
+});
 test('the Firefox manifest matches the Chrome one except for what only Firefox needs', () => {
   const {background, browser_specific_settings, ...firefox} = require('../manifest.firefox.json');
   const {background: chrome, ...shared} = require('../manifest.json');
