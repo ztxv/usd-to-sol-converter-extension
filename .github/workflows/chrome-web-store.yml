@@ -1,0 +1,33 @@
+# Keeps the Chrome Web Store on the latest GitHub release. Runs after each tested push to main, and once a day to
+# send a version that had to wait for an earlier one's review. The setup and the rules are in RELEASING.md.
+name: Chrome Web Store
+on:
+  workflow_run:
+    workflows: [Check extension]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '23 16 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: chrome-web-store
+jobs:
+  publish:
+    # A pull request from a fork can have a branch called main too, so only pushes count.
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Download the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --pattern '*-chrome.zip' --output solify.zip
+      - name: Send it to the store, unless it's already there
+        env:
+          CHROME_SERVICE_ACCOUNT: ${{ secrets.CHROME_SERVICE_ACCOUNT }}
+          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
+        run: node scripts/chrome-web-store.cjs solify.zip

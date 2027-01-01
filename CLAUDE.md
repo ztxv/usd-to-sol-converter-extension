@@ -12,4 +12,5 @@ Changes to only docs, tests or the demo site don't need a new version.
 ## Releasing
 
 Follow [RELEASING.md](RELEASING.md). Pushing a new version to `main` publishes a GitHub release with both store zips once CI passes.
-The owner uploads them to the stores. When a release also changes `PRIVACY.md` or anything in `store/`, tell them which store fields to update.
+The Chrome zip is then submitted to the Chrome Web Store automatically, so a new version on `main` ships to users. The owner uploads the Firefox one.
+When a release also changes `PRIVACY.md`, permissions or anything in `store/`, tell the owner which store fields to update *before* pushing to `main`.

@@ -13,7 +13,7 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - run: node --test tests/unit.cjs tests/rates.cjs
+      - run: node --test tests/unit.cjs tests/rates.cjs tests/chrome-web-store.cjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 20

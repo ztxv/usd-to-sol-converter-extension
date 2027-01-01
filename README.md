@@ -233,7 +233,7 @@ CI runs every suite below except the timings in `perf.cjs`, in both browsers.
 **Fast tests** (Node.js 18+):
 
 ```sh
-node --test tests/unit.cjs tests/rates.cjs
+node --test tests/unit.cjs tests/rates.cjs tests/chrome-web-store.cjs
 ```
 
 **Browser tests** load the real MV3 extension into a temporary Chromium profile:
