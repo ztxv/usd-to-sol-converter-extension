@@ -200,6 +200,11 @@ const extension = path.resolve(__dirname, '..');
     await protectedPage.goto('https://secure.chase.com/solify-test');
     await protectedPage.waitForTimeout(100);
     assert.equal(await protectedPage.locator('p').textContent(), '$100');
+    // So do the crypto sites.
+    await protectedPage.route('https://axiom.trade/**', route => route.fulfill({contentType:'text/html',body:'<p>$100</p>'}));
+    await protectedPage.goto('https://axiom.trade/solify-test');
+    await protectedPage.waitForTimeout(100);
+    assert.equal(await protectedPage.locator('p').textContent(), '$100');
     assert.deepEqual(errors, []);
     console.log('PASS: real MV3 loading, Amazon split/sale/original prices, delayed rendering and exact DOM restoration, parsing, dynamic DOM, idempotence, site updates, restoration, settings, popup controls, manual rate propagation, 2,000-node batch, offline behavior, financial protection.');
   } finally {

@@ -39,7 +39,7 @@ A Chrome and Firefox extension that shows every dollar price on the web in SOL. 
 
 SOLify runs on every normal website you visit. It finds the US dollar amounts and shows them in SOL at the current market price. Product pages, news articles and pricing tables all work. It only swaps the number, so the page reads exactly the same, just in a different currency.
 
-It's for fun and display only. There's no wallet, no account and no trading. Your bank, broker and crypto exchange are left alone.
+It's for fun and display only. There's no wallet, no account and no trading. Your bank, your broker and the sites you trade crypto on are left alone.
 
 ## Features
 
@@ -50,7 +50,7 @@ It's for fun and display only. There's no wallet, no account and no trading. You
 - **Hover for the original.** Every converted amount keeps its original USD text in a tooltip.
 - **Restores exactly.** *Restore USD on this page* puts back the original text, character for character. The page's own text nodes are never replaced, so frameworks keep working with them.
 - **Keeps up with live pages.** Prices a site adds, changes or re-renders later are picked up in small batches, without polling.
-- **Stays off sensitive pages.** Banks, brokers, exchanges, payment services, tax portals, checkout pages and card forms are left in USD.
+- **Stays off sensitive pages.** Banks, brokers, crypto sites, payment services, tax portals, checkout pages and card forms are left in USD.
 - **Zero dependencies.** Plain HTML, CSS and JavaScript. No build step, no API key, no account.
 
 ## What gets converted
@@ -174,7 +174,8 @@ The full policy is in [PRIVACY.md](PRIVACY.md).
 
 ### Pages SOLify leaves alone
 
-- **Financial sites.** A built-in list of about 110 banks, credit unions, brokers, exchanges, wallets, payment, tax, payroll and credit services, including their subdomains, plus hosts that are plainly banks (`*.bank`, `onlinebanking.*`).
+- **Financial sites.** A built-in list of about 90 banks, credit unions, brokers, payment, tax, payroll and credit services, including their subdomains, plus hosts that are plainly banks (`*.bank`, `onlinebanking.*`).
+- **Crypto sites.** About 310 exchanges, wallets, trading terminals, launchpads, chart and price sites, wallet trackers, block explorers, DEXs, perps, prediction markets, lending and NFT marketplaces. People trade on these, so the dollars stay as they are.
 - **Checkout and payment pages.** Hosts such as `checkout.` or `pay.`, paths such as `/checkout` or `/billing`, and any form that asks for a card number.
 - **Anything you type into or act on.** Form fields, editable text, menus, and buttons that pay, buy, add to cart or pick an amount keep their USD text. A button that only shows a price, such as a clickable room card, is converted.
 

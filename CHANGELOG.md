@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.1
+
+### Changed
+
+- Crypto sites stay in dollars, the same way banks do: trading terminals (Axiom, GMGN, Photon), launchpads (Pump.fun), charts (DEX Screener, CoinGecko, TradingView), wallet trackers, block explorers, DEXs, perps, prediction markets, lending and NFT marketplaces. About 290 more sites, on top of the exchanges and wallets that were already covered.
+
 ## 1.6.0
 
 ### Added

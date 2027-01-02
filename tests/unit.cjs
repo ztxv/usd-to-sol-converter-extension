@@ -183,6 +183,18 @@ test('protected hosts, including lookalikes and trailing dots', () => {
     assert.equal(SolifySites.isProtected(host), false, host);
   }
 });
+test('crypto sites stay in dollars, and sites that only sound like them don\'t', () => {
+  for (const host of ['axiom.trade', 'gmgn.ai', 'photon-sol.tinyastro.io', 'neo.bullx.io', 'trade.padre.gg', 'pump.fun',
+    'swap.pump.fun', 'www.bonk.fun', 'dexscreener.com', 'www.coingecko.com', 'www.tradingview.com', 'kolscan.io',
+    'solscan.io', 'explorer.solana.com', 'jup.ag', 'app.meteora.ag', 'app.hyperliquid.xyz', 'polymarket.com',
+    'web3.okx.com', 'magiceden.io', 'app.0.xyz']) {
+    assert.equal(SolifySites.isProtected(host), true, host);
+  }
+  for (const host of ['solana.com', 'pumps.fun', 'mypump.fun', 'axiom.com', 'photon.com', '10.xyz', 'fluid.com',
+    'ledger.com', 'dexscreener.com.evil.test']) {
+    assert.equal(SolifySites.isProtected(host), false, host);
+  }
+});
 test('checkout and payment addresses', () => {
   const at = url => SolifySites.protection(new URL(url));
   for (const url of ['https://shop.example/checkout', 'https://shop.example/checkout/step-2', 'https://shop.example/Checkouts/abc',
